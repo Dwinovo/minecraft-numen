@@ -24,7 +24,7 @@ public final class ClientPrefs implements Switches {
 
     private final JsonDoc doc;
     private int initiative = EventQueue.DEFAULT_LEVEL;
-    /** 关掉的条目:库的目录名 → 条目名({@code 命名空间:名字})。 */
+    /** 关掉的条目:库的目录名 → 条目的 id({@link EntryId#toString})。 */
     private final Map<String, Set<String>> disabled = new TreeMap<>();
 
     public ClientPrefs(Home home) {

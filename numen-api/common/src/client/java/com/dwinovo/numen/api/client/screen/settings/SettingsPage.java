@@ -40,6 +40,9 @@ abstract class SettingsPage implements Page {
         /** 右边推进一页(表单、详情)。 */
         void push(SettingsPage page);
 
+        /** 做一件回不去的事之前问一句:确认卡盖在整块面板上,点了 {@code action}(红字)才做。 */
+        void confirm(String question, String action, Runnable run);
+
         /** 右边退一页;已经在最底下那一页就关掉窗口。 */
         void pop();
     }

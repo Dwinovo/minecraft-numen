@@ -389,10 +389,9 @@ The script stopped at line 1 (walk) after 1 call: you stopped it with numen.stop
 规矩只在 Numen API 的 `Modules` 一处:
 
 - **名字就是路径。** 模块名一段(名字空间)或两段(`名字空间.库`),文件在 `<名字空间>/<名>.lua`:与名字空间同名的 `minecraft/minecraft.lua` 是名字空间 `minecraft` 的模块,别的如 `minecraft/shape.lua` 是库 `minecraft.shape`。
-- **jar 只把内置放进去,升级照 dpkg 的 conffile。** Numen 与插件经 `NumenApi.bundleContent` 交来 jar 里的 `numen/` 目录(模块在
-  `numen/modules/<名字空间>/`,Numen 自己也这样,没有特殊待遇),服务器起来时同步进服务器目录,清单 `.shipped.json` 记每个文件
-  的来源与指纹:没改过的换成这一版;管理员改过的留着、新版写在旁边的 `.new` 并提示;删了的不再放回;来源卸载了,没改过的一起删、改过的
-  留下标"来源已卸载"。她不碰服务器目录。
+- **内置模块直接从 jar 里读。** Numen 与插件经 `NumenApi.bundleContent` 交来 jar 里的 `numen/` 目录(模块在
+  `numen/modules/<名字空间>/`,Numen 自己也这样,没有特殊待遇),登记进进程里的一份清单(`BuiltinModules`),程序读的就是它:升级模组就是换了
+  模块,磁盘上没有可改的副本。
 - 登记时和运行时同一个解释器装一次(`ScriptEngine.checkModule`):读不通、不返回表、给第 ① 层的名字赋值都拒,回执说哪一行、
   给 hint。
 

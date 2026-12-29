@@ -92,6 +92,8 @@ public final class VoiceFormPanel {
     private final UiRoot fixedUi = new UiRoot();
     private final Consumer<Draft> onSave;
     private final Runnable onCancel;
+    /** 删掉正在改的这一条;新建时是 {@code null}。 */
+    private final Runnable onDelete;
 
     /** 表单行装不下卡片时整体上下位移(记账在 {@link ScrollBox})。 */
     private final ScrollBox scroll = new ScrollBox();
@@ -106,9 +108,10 @@ public final class VoiceFormPanel {
     private int testGen;
     private com.dwinovo.numen.api.client.voice.VoicePreviewSound preview;
 
-    public VoiceFormPanel(Consumer<Draft> onSave, Runnable onCancel) {
+    public VoiceFormPanel(Consumer<Draft> onSave, Runnable onCancel, Runnable onDelete) {
         this.onSave = onSave;
         this.onCancel = onCancel;
+        this.onDelete = onDelete;
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(),
                 s -> mc.keyboardHandler.setClipboard(s));
@@ -182,7 +185,7 @@ public final class VoiceFormPanel {
         // ---- 固定层:结果胶囊/按钮行——不随滚动 ----
         resultAlert = fixedUi.add(new InlineAlert());
         resultAlert.setBounds(x, y + 2, w, 24);
-        DialogButtons.left(fixedUi, x, y, h, this::runVoiceTest, t(ModLanguageData.Keys.VOICE_TEST));
+        DialogButtons.left(fixedUi, DialogButtons.delete(fixedUi, x, y, h, onDelete), y, h, this::runVoiceTest, t(ModLanguageData.Keys.VOICE_TEST));
         DialogButtons.cancelSave(fixedUi, x, y, w, h, onCancel, this::save);
     }
 

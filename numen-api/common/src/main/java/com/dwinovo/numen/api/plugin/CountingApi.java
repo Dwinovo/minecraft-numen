@@ -28,11 +28,16 @@ import java.util.stream.Stream;
 final class CountingApi implements NumenApi {
 
     private final NumenApi door;
+    private final String plugin;
     private final BiConsumer<PluginRoster.Kind, Integer> ledger;
 
-    /** @param ledger 记账:这一种加了几件 */
-    CountingApi(NumenApi door, BiConsumer<PluginRoster.Kind, Integer> ledger) {
+    /**
+     * @param plugin 谁在登记:插件 id
+     * @param ledger 记账:这一种加了几件
+     */
+    CountingApi(NumenApi door, String plugin, BiConsumer<PluginRoster.Kind, Integer> ledger) {
         this.door = door;
+        this.plugin = plugin;
         this.ledger = ledger;
     }
 
@@ -102,8 +107,9 @@ final class CountingApi implements NumenApi {
     public void bundleContent(Path root) {
         door.bundleContent(root);
         if (root != null) {
-            ledger.accept(PluginRoster.Kind.SKILL, entries(root, SkillRegistry.KIND));
-            ledger.accept(PluginRoster.Kind.MODULE, entries(root, com.dwinovo.numen.api.script.BuiltinModules.KIND));
+            ledger.accept(PluginRoster.Kind.SKILL, com.dwinovo.numen.api.library.Shelf
+                    .scan(SkillRegistry.KIND, plugin, root.resolve(SkillRegistry.KIND.dir())).items().size());
+            ledger.accept(PluginRoster.Kind.MODULE, modules(root));
         }
     }
 
@@ -151,8 +157,9 @@ final class CountingApi implements NumenApi {
         return door.emit(companion, type, text);
     }
 
-    /** 一个 {@code numen/} 目录里这种库有几条:{@code <库>/<命名空间>/<名字>} 的名字。 */
-    private static int entries(Path root, LibraryKind kind) {
+    /** 一个 {@code numen/} 目录里有几个模块:{@code modules/<名字空间>/<名字>} 加扩展名。 */
+    private static int modules(Path root) {
+        LibraryKind kind = com.dwinovo.numen.api.script.BuiltinModules.KIND;
         Path dir = root.resolve(kind.dir());
         if (!Files.isDirectory(dir)) {
             return 0;
@@ -161,9 +168,7 @@ final class CountingApi implements NumenApi {
         try (Stream<Path> spaces = Files.list(dir)) {
             for (Path space : spaces.filter(Files::isDirectory).toList()) {
                 try (Stream<Path> items = Files.list(space)) {
-                    n += (int) items.filter(item -> kind.isDirectory()
-                            ? Files.isRegularFile(item.resolve(kind.marker()))
-                            : item.getFileName().toString().endsWith(kind.suffix())).count();
+                    n += (int) items.filter(item -> item.getFileName().toString().endsWith(kind.suffix())).count();
                 }
             }
         } catch (IOException e) {

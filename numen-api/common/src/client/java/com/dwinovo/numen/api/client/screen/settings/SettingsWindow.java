@@ -57,6 +57,9 @@ public final class SettingsWindow {
 
         /** 换了主题:屏幕把自己记着的颜色重读一遍。 */
         void repaintPalette();
+
+        /** 在最上面开一张确认卡,点了 {@code action} 才做;开着时窗口不接输入。 */
+        void confirm(String question, String action, Runnable run);
     }
 
     /** 一个分区:标识、左边那一列里的图标、怎么建它的页(名字由页自己说)。 */
@@ -110,6 +113,7 @@ public final class SettingsWindow {
         @Override public int generation() { return generation; }
         @Override public void tip(List<Component> lines, int x, int y) { screen.tip(lines, x, y); }
         @Override public void repaintPalette() { screen.repaintPalette(); }
+        @Override public void confirm(String question, String action, Runnable run) { screen.confirm(question, action, run); }
 
         @Override public void push(SettingsPage page) {
             stack.push(page);
@@ -257,7 +261,7 @@ public final class SettingsWindow {
             if (button == 0) screen.close();   // 点窗口外面:关
             return true;
         }
-        if (stack.mouseClicked(mx, my, button)) return true;   // 页里展开的下拉、开着的确认在最上面,先给页
+        if (stack.mouseClicked(mx, my, button)) return true;   // 页里展开的下拉在最上面,先给页
         return button == 0 && frame.click(mx, my);
     }
 

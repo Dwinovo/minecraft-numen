@@ -139,6 +139,8 @@ public final class ProfileFormPanel {
     private final UiRoot fixedUi = new UiRoot();
     private final Consumer<Draft> onSave;
     private final Runnable onCancel;
+    /** 删掉正在改的这一条;新建时是 {@code null}。 */
+    private final Runnable onDelete;
     private final Tip tip;
     /** 换到另一个厂家时,表单上的 key 换成这个厂家已存的(key 按厂家存,不跟着档案走);没存过是空串。 */
     private final java.util.function.Function<String, String> keyOf;
@@ -187,10 +189,11 @@ public final class ProfileFormPanel {
     /** 上一次问的草稿里会改变答案的那几项:没变就不再问。 */
     private String askedKey = "";
 
-    public ProfileFormPanel(Consumer<Draft> onSave, Runnable onCancel,
+    public ProfileFormPanel(Consumer<Draft> onSave, Runnable onCancel, Runnable onDelete,
                             java.util.function.Function<String, String> keyOf, Tip tip) {
         this.onSave = onSave;
         this.onCancel = onCancel;
+        this.onDelete = onDelete;
         this.keyOf = keyOf;
         this.tip = tip;
         Minecraft mc = Minecraft.getInstance();
@@ -371,7 +374,7 @@ public final class ProfileFormPanel {
         // 页面级 Alert:贴在收尾行上方悬浮,和检测、保存同在表单底部——操作结果的家(字段错误才内联)。
         resultAlert = fixedUi.add(new InlineAlert());
         resultAlert.setBounds(x, NumenStyle.footerTop(y, h) - 30, w, 24);
-        checkButton = DialogButtons.left(fixedUi, x, y, h, this::runConnectivityCheck,
+        checkButton = DialogButtons.left(fixedUi, DialogButtons.delete(fixedUi, x, y, h, onDelete), y, h, this::runConnectivityCheck,
                 t(ModLanguageData.Keys.GUI_PROVIDERS_CHECK), t(ModLanguageData.Keys.GUI_PROVIDERS_CHECKING));
         DialogButtons.cancelSave(fixedUi, x, y, w, h, onCancel, this::save);
     }

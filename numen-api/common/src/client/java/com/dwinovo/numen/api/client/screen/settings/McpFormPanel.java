@@ -32,13 +32,16 @@ public final class McpFormPanel {
     private final UiRoot ui = new UiRoot();
     private final Consumer<Draft> onSave;
     private final Runnable onCancel;
+    /** 删掉正在改的这一条;新建时是 {@code null}。 */
+    private final Runnable onDelete;
 
     private Draft draft = new Draft();
     private TextField nameField, urlField;
 
-    public McpFormPanel(Consumer<Draft> onSave, Runnable onCancel) {
+    public McpFormPanel(Consumer<Draft> onSave, Runnable onCancel, Runnable onDelete) {
         this.onSave = onSave;
         this.onCancel = onCancel;
+        this.onDelete = onDelete;
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(),
                 s -> mc.keyboardHandler.setClipboard(s));
@@ -80,6 +83,7 @@ public final class McpFormPanel {
                 .placeholder("kfc"));
         serviceField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
 
+        DialogButtons.delete(ui, x, y, h, onDelete);
         DialogButtons.cancelSave(ui, x, y, w, h, onCancel, this::save);
     }
 

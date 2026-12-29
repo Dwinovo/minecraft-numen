@@ -5,7 +5,7 @@ description: How vanilla Minecraft 1.21.1 progresses from an empty inventory to 
 
 # Game progression (1.21.1)
 
-Survival progresses through materials: each tier of tool can harvest the next tier's ore, and each dimension needs things from the previous one. Details of each step live in `mining-and-ores`, `crafting-and-smelting`, `the-nether` and `the-end`.
+Survival progresses through materials: each tier of tool can harvest the next tier's ore, and each dimension needs things from the previous one. Details of each step live in `minecraft:mining-and-ores`, `minecraft:crafting-and-smelting`, `minecraft:the-nether` and `minecraft:the-end`.
 
 ## Tiers and what they unlock
 

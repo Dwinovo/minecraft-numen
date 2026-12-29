@@ -1,35 +1,52 @@
 package com.dwinovo.numen.api.library;
 
-/**
- * 库里一条的名字:命名空间加名字,写成 {@code 命名空间:名字}(像数据包的 {@code 命名空间:路径})。
- * 随模组带来的条目在各自来源的命名空间下,主人自己建的条目放在 {@link #MINE} 下。
- */
-public record EntryId(String namespace, String name) {
+import java.util.Comparator;
 
-    /** 主人自己建的条目习惯放的命名空间。 */
-    public static final String MINE = "my";
+/**
+ * 库里一条的身份:谁带来的,加上它的文件名(目录型的库是目录名)。写出来主人自己的就是名字({@code fishing}),插件带来的前面写着插件
+ * ({@code tlm:maid-keeping})。名字里不能有冒号({@link #segment}),所以两种写法分得开,主人的与插件的、各插件之间永远不会是同一个。
+ * 她的绑定、偏好里的开关、界面与库协议记的都是它;它建出来就不变。
+ *
+ * @param source 带来它的插件的 id;主人自己的是 {@code null}
+ * @param name   文件名
+ */
+public record EntryId(String source, String name) implements Comparable<EntryId> {
+
+    /** 主人自己的在前,再按来源、按名字。 */
+    private static final Comparator<EntryId> ORDER = Comparator
+            .comparing(EntryId::source, Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(EntryId::name);
 
     public EntryId {
-        if (!segment(namespace) || !segment(name)) {
-            throw new IllegalArgumentException("namespace and name must not be empty or contain path characters: " + namespace + ":" + name);
+        if (source != null && !segment(source) || !segment(name)) {
+            throw new IllegalArgumentException("a source or an entry name must not be empty or contain path characters: "
+                    + source + ", " + name);
         }
     }
 
-    /** 主人自己建的条目。 */
-    public static EntryId mine(String name) {
-        return new EntryId(MINE, name);
+    /** 主人自己的一条。 */
+    public static EntryId own(String name) {
+        return new EntryId(null, name);
     }
 
-    /** 读 {@code 命名空间:名字};写法不对是 {@code null}。 */
+    /** 读 {@link #toString} 写出来的;写法不对是 {@code null}。 */
     public static EntryId parse(String text) {
         if (text == null) {
             return null;
         }
         int colon = text.indexOf(':');
-        if (colon < 0 || !segment(text.substring(0, colon)) || !segment(text.substring(colon + 1))) {
-            return null;
-        }
-        return new EntryId(text.substring(0, colon), text.substring(colon + 1));
+        String source = colon < 0 ? null : text.substring(0, colon);
+        String name = text.substring(colon + 1);
+        return (source == null || segment(source)) && segment(name) ? new EntryId(source, name) : null;
+    }
+
+    /** 是主人自己的,不是插件带来的。 */
+    public boolean isOwn() {
+        return source == null;
+    }
+
+    /** 给这一条的一个称呼({@link LibraryKind.Called}、给人看的名字)冠上它的来源:插件带来的是 {@code 插件:称呼},主人自己的原样。 */
+    public String qualify(String called) {
+        return source == null ? called : source + ":" + called;
     }
 
     /** 能不能当目录名或文件名的一段:不空、不以点开头、不含路径与 Windows 文件名的非法字符。 */
@@ -55,7 +72,12 @@ public record EntryId(String namespace, String name) {
     }
 
     @Override
+    public int compareTo(EntryId other) {
+        return ORDER.compare(this, other);
+    }
+
+    @Override
     public String toString() {
-        return namespace + ":" + name;
+        return qualify(name);
     }
 }

@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.EntryWords;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
@@ -11,16 +12,15 @@ import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.mind.Slot;
 import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
 
 /**
  * 人设:库目录里的 .md 文件。进页先重扫(外部编辑器的修改即时可见),页头右端的 ↻ 也是重扫。
- * 行尾的勾 = 面板对着的那只同伴的人设;换绑是活切,解绑回默认人设。
+ * 行尾的勾 = 面板对着的那只同伴的人设;给她换人设在她的编辑页。
  */
-final class PersonaSection extends LibrarySection<ClientLibraries.Persona> {
+final class PersonaSection extends EntrySection<ClientLibraries.Persona> {
 
     PersonaSection(Host host) {
-        super(host);
+        super(host, LibraryDesk.PERSONA, ClientLibraries::personas, ClientLibraries.Persona::base, "numen.persona.delete_confirm");
     }
 
     @Override
@@ -39,39 +39,39 @@ final class PersonaSection extends LibrarySection<ClientLibraries.Persona> {
 
     @Override
     protected LibraryListPanel<ClientLibraries.Persona> makeList() {
-        return new LibraryListPanel<ClientLibraries.Persona>(
-                ClientLibraries::personas,
-                // 正文预览压成单行(MD 里的换行在一行里没有意义)
-                p -> new LibraryListPanel.Row(p.name(), meta(p.base(), p.oneLine()), false, bound(Slot.PERSONA, p.id())),
-                p -> Component.translatable("numen.persona.delete_confirm", p.name()).getString(),
-                p -> ClientCompanions.library().delete(LibraryDesk.PERSONA, p.id()),
-                p -> {
-                    PersonaFormPanel.Draft d = new PersonaFormPanel.Draft();
-                    d.name = p.name();
-                    d.text = p.text();
-                    open(p.id(), d);
-                })
-                .withList("numen.persona.add", "numen.persona.empty", () -> open(null, new PersonaFormPanel.Draft()))
-                .withMenu(p -> updateMenu(LibraryDesk.PERSONA, p.base()))
+        // 正文预览压成单行(MD 里的换行在一行里没有意义)
+        return listOf(p -> new LibraryListPanel.Row(p.name(), EntryWords.meta(p.base(), p.oneLine()), false, bound(Slot.PERSONA, p.id())))
+                .withList("numen.persona.add", "numen.persona.empty", () -> form(null, new PersonaFormPanel.Draft()))
                 .withRowToggle(p -> p.base().enabled(), p -> flip(LibraryDesk.PERSONA, p.base()))
-                .withBind(p -> bind(Slot.PERSONA, p.id()), p -> bind(Slot.PERSONA, null))
-                .withHeaderAction(Sprites.REFRESH, I18n.get(ModLanguageData.Keys.LIBRARY_RELOAD), PersonaSection::rescan)
-                .following(LibraryDesk.PERSONA);
+                .withHeaderAction(Sprites.REFRESH, I18n.get(ModLanguageData.Keys.LIBRARY_RELOAD), PersonaSection::rescan);
     }
 
-    /** 推进表单页:{@code editId} 为 {@code null} 是新建;带 id 的改那一条,改名只改它的名字,id 不变。 */
-    private void open(String editId, PersonaFormPanel.Draft draft) {
+    @Override
+    protected String about(ClientLibraries.Persona p) {
+        return p.text();
+    }
+
+    @Override
+    protected void edit(ClientLibraries.Persona p) {
+        PersonaFormPanel.Draft d = new PersonaFormPanel.Draft();
+        d.name = p.name();
+        d.text = p.text();
+        form(p.base(), d);
+    }
+
+    /** 推进表单页:{@code editing} 为 {@code null} 是新建;改已有的那一条,改名只改它的名字,id 不变。 */
+    private void form(ClientLibraries.Base editing, PersonaFormPanel.Draft draft) {
         PersonaFormPanel form = new PersonaFormPanel(d -> {
             JsonObject body = new JsonObject();
-            if (editId != null) {
-                body.addProperty("id", editId);
+            if (editing != null) {
+                body.addProperty("id", editing.id());
             }
             body.addProperty("name", d.name.trim());
             body.addProperty("text", d.text.trim());
             ClientCompanions.library().put(LibraryDesk.PERSONA, body);
             host.pop();
-        }, host::pop);
-        host.push(new FormPage(host, title(), editId == null ? I18n.get("numen.persona.add") : draft.name,
+        }, host::pop, deletion(editing));
+        host.push(new FormPage(host, title(), editing == null ? I18n.get("numen.persona.add") : editing.name(),
                 new FormPage.Form() {
                     @Override public void build(int x, int y, int w, int h, UiRoot.Viewport window) {
                         form.open(draft);

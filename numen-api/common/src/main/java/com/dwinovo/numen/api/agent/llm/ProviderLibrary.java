@@ -11,8 +11,8 @@ import com.google.gson.JsonObject;
 import java.util.List;
 
 /**
- * 主人的模型档案库:库的一种({@link #KIND}),一份档案一个 JSON 文件——{@code provider/<命名空间>/<名字>.json}。Numen 或插件随包带来的
- * 推荐配置与主人自己写的在同一个货架里,存储、开关、同步都是 {@link Library} 这一套;一位同伴选定其中一条,她的请求就跑在那条档案的后端上。
+ * 主人的模型档案库:库的一种({@link #KIND}),一份档案一个 JSON 文件——{@code provider/<名字>.json}。插件随包带来的
+ * 推荐配置从 jar 里读,主人自己的在他的库目录里,存储、开关都是 {@link Library} 这一套;一位同伴选定其中一条,她的请求就跑在那条档案的后端上。
  *
  * <p>档案<b>不含 key</b>:只写用哪个服务商、哪个型号这些。key 按服务商存在钥匙串里({@link Keys}),
  * 所以一条内置档案填上对应服务商的 key 就能用,jar 里永远没有 key。没填 key 的档案在第一次请求时给出一条诚实的错误
@@ -28,7 +28,7 @@ public final class ProviderLibrary {
     /** 模型档案这种库:一条一个 {@code .json}。 */
     public static final LibraryKind KIND = LibraryKind.files("provider", ".json");
 
-    /** 一份档案;{@code id} 是 {@code 命名空间:文件名},{@code name} 是给人看的名字(文件里的 {@code "name"})。可以不完整:没填 key 的档案在第一次请求时给出诚实的错误。 */
+    /** 一份档案;{@code id} 是 {@link EntryId} 的写法,{@code name} 是给人看的名字(文件里的 {@code "name"})。可以不完整:没填 key 的档案在第一次请求时给出诚实的错误。 */
     public record Entry(String id, String name, ConnectionProfile profile) {}
 
     private final Library library;
@@ -81,19 +81,19 @@ public final class ProviderLibrary {
 
     /** 新建档案:只有名字必填,其余可以空。id 由名字清洗而来,重名自动加 _2 后缀;名字写进文件。 */
     public Entry create(String name, ConnectionProfile profile) {
-        EntryId id = library.shelf().unique(EntryId.MINE, EntryId.clean(name, "profile"));
-        library.shelf().write(id, EntryName.with(KIND, id, null, write(profile), name));
+        EntryId id = library.unique(EntryId.clean(name, "profile"));
+        library.write(id, EntryName.with(KIND, id, null, write(profile), name));
         return entry(library.findAny(id));
     }
 
-    /** 改档案的内容(同一个 id,名字不变);没有这一条是 {@code null}。 */
+    /** 改主人自己的一份档案的内容(同一个 id,名字不变);没有这一条是 {@code null}。 */
     public Entry update(String id, ConnectionProfile profile) {
         EntryId entry = EntryId.parse(id);
         Library.Entry now = entry == null ? null : library.findAny(entry);
         if (now == null) {
             return null;
         }
-        library.shelf().write(entry, EntryName.with(KIND, entry, now.text(), write(profile), now.name()));
+        library.write(entry, EntryName.with(KIND, entry, now.text(), write(profile), now.name()));
         return entry(library.findAny(entry));
     }
 
@@ -101,7 +101,7 @@ public final class ProviderLibrary {
     public void remove(String id) {
         EntryId entry = EntryId.parse(id);
         if (entry != null) {
-            library.shelf().delete(entry);
+            library.delete(entry);
         }
     }
 

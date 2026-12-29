@@ -99,7 +99,7 @@ class SeatLostTest {
         seats = new Seats(world, THREADS);
         pipe = SeatPipe.connect(seats, OWNER, clientMain::add, THREADS);
         Io io = NumenIo.inline("test");
-        LibraryHub hub = LibraryHub.local(new Home(dir.resolve("library"), io), Switches.inMemory(), List.of(), Set.of());
+        LibraryHub hub = LibraryHub.local(new Home(dir.resolve("library"), io), Switches.inMemory(), source -> false);
         brains = new ClientBrains(pipe.client(), clientMain::add, companion -> {
             LoopHost host = new LoopHost(new LoopHost.Parts(companion, OWNER, new Home(dir.resolve("her"), io), clientMain::add,
                     pipe.client(), new Echo(), SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a persona",

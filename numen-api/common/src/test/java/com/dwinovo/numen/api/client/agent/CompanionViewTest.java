@@ -32,8 +32,8 @@ class CompanionViewTest {
         return new CompanionState(phase, null, null, false, null, 0.0,
                 List.of(new EventQueue.Preview(1L, "query", "<query>去挖矿</query>")), compactProblem, null, null,
                 1500, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 900, 2, 33, 64000,
-                Map.of(Slot.PERSONA, EntryId.mine("小焰"), Slot.PROVIDER, EntryId.mine("prov1")),
-                Map.of(com.dwinovo.numen.api.mind.Mount.SKILLS, List.of(EntryId.mine("钓鱼"))),
+                Map.of(Slot.PERSONA, EntryId.own("小焰"), Slot.PROVIDER, EntryId.own("prov1")),
+                Map.of(com.dwinovo.numen.api.mind.Mount.SKILLS, List.of(EntryId.own("钓鱼"))),
                 null, outstanding, 12, null);
     }
 
@@ -69,9 +69,9 @@ class CompanionViewTest {
         assertEquals(900, her.wastedTokens());
         assertEquals(33, her.contextPercent());
         assertEquals(64000, her.modelWindow());
-        assertEquals(EntryId.mine("prov1"), her.binding(Slot.PROVIDER));
+        assertEquals(EntryId.own("prov1"), her.binding(Slot.PROVIDER));
         assertNull(her.binding(Slot.VOICE), "没绑声线");
-        assertEquals(List.of(EntryId.mine("钓鱼")), her.mounted(com.dwinovo.numen.api.mind.Mount.SKILLS));
+        assertEquals(List.of(EntryId.own("钓鱼")), her.mounted(com.dwinovo.numen.api.mind.Mount.SKILLS));
         assertTrue(her.isToolCallOutstanding("call_1"));
         assertTrue(!her.isToolCallOutstanding("call_9"), "不在服务端手里的调用是被切断的");
     }
@@ -80,9 +80,9 @@ class CompanionViewTest {
     void theBoundRowIsTheOneWithTheSameId() {
         her.apply(List.of(new Feed.Status(state(Phase.MODEL, null, List.of()))));
 
-        assertTrue(her.binds(Slot.PERSONA, "my:小焰"));
-        assertTrue(!her.binds(Slot.PERSONA, "my:小冰"), "id 不同");
-        assertTrue(!her.binds(Slot.VOICE, "my:派蒙"), "没绑");
+        assertTrue(her.binds(Slot.PERSONA, "小焰"));
+        assertTrue(!her.binds(Slot.PERSONA, "小冰"), "id 不同");
+        assertTrue(!her.binds(Slot.VOICE, "派蒙"), "没绑");
     }
 
     @Test

@@ -51,7 +51,7 @@ Armor points (20 = full diamond) reduce most attack damage; toughness (diamond, 
 | Blaze | 20 | Nether fortresses; hovers, shoots 3 fireballs (sets on fire); fire-immune; snowballs hurt it | 0-1 blaze rod (only when killed by a player) |
 | Ghast | 10 | Floats far away, fireballs explode (can break the Nether portal); a fireball can be hit back | Ghast tear, gunpowder |
 | Wither skeleton | 20 | Fortresses; stone sword hits inflict Wither | Coal, bones, 2.5% its skull |
-| Piglin | 16 | Hostile unless the player wears at least one piece of gold armor; attacks anyone who opens a chest or mines gold near it | Gold sword or crossbow; barters gold ingots (see `the-nether`) |
+| Piglin | 16 | Hostile unless the player wears at least one piece of gold armor; attacks anyone who opens a chest or mines gold near it | Gold sword or crossbow; barters gold ingots (see `minecraft:the-nether`) |
 | Piglin brute | 50 | Bastions; always hostile, ignores gold, heavy axe hits | Golden axe |
 | Zombified piglin | 20 | Neutral; hitting one angers every one nearby | Rotten flesh, gold nuggets |
 | Hoglin | 40 | Crimson forests; charges and tosses; afraid of warped fungus | 2-4 raw porkchop, leather |
@@ -61,7 +61,7 @@ Armor points (20 = full diamond) reduce most attack damage; toughness (diamond, 
 
 | Mob | HP | Notes |
 |---|---|---|
-| Ender dragon | 200 | See `the-end` |
+| Ender dragon | 200 | See `minecraft:the-end` |
 | Enderman | 40 | Very common on the End islands |
 | Shulker | 30 | End cities; hides in its shell, its bullets cause Levitation (fall damage when it ends); drops a shulker shell |
 | Endermite | 8 | Sometimes from thrown ender pearls |

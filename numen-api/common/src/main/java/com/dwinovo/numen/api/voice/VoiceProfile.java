@@ -5,9 +5,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 /**
- * 声线这种库({@link #KIND}):一条一个 {@code voice/<命名空间>/<名字>.json},写的是用哪家语音服务、哪个音色、什么参数——
+ * 声线这种库({@link #KIND}):一条一个 {@code voice/<名字>.json},写的是用哪家语音服务、哪个音色、什么参数——
  * <b>不含 key</b>。key 按"服务"({@link #keyService})存在<b>这台电脑的</b>钥匙串里:合成发生在主人的客户端,key 不离开他的机器。
- * 所以内置的声线可以带"推荐的音色",玩家填上对应服务的 key 就能用。玩家看到"内置"与"我的"两组,存储、开关、同步都是
+ * 所以内置的声线可以带"推荐的音色",玩家填上对应服务的 key 就能用。存储、开关、自带的与自己的都是
  * {@link com.dwinovo.numen.api.library.Library} 这一套;她用哪条记在她的绑定里。
  *
  * <p>字段按后端复用:{@code voice} 在 openai 是音色 id、在 minimax 是 voice_id、在 fish_audio 是 reference_id;{@code groupId}

@@ -119,7 +119,7 @@ public final class SetupDraft {
         return changed(Item.SKIN) ? skin() : null;
     }
 
-    /** 改过的库绑定({@code 命名空间:名字}):绑定在主人这台电脑上、她的大脑里,她到达后由客户端落下。 */
+    /** 改过的库绑定(条目的名字):绑定在主人这台电脑上、她的大脑里,她到达后由客户端落下。 */
     public Map<Slot, String> bindings() {
         Map<Slot, String> entries = new EnumMap<>(Slot.class);
         for (Item item : changes()) {

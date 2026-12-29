@@ -125,7 +125,7 @@ final class HeadlessOwner implements AutoCloseable {
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "You are a test companion.",
                     hub::library, who -> "", "e2e"));
             made.bind(Slot.PROVIDER, profileId);
-            made.bind(Slot.PERSONA, new EntryId("my", "e2e"));
+            made.bind(Slot.PERSONA, EntryId.own("e2e"));
             return made;
         });
         main.scheduleWithFixedDelay(() -> {

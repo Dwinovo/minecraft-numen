@@ -48,7 +48,7 @@ Numbers are the 1.21.1 placement ranges. "Peak" means the height where that ore 
 
 **Below Y 0** the stone is deepslate and every ore is its deepslate variant (`deepslate_iron_ore`, `deepslate_diamond_ore` …); they drop the same items. Deepslate takes about twice as long to mine as stone. The bedrock floor starts at Y -64.
 
-Nether ores: nether quartz and nether gold everywhere between Y 10 and 117; **ancient debris** between Y 8 and 119, most common around Y 15 (see `the-nether`).
+Nether ores: nether quartz and nether gold everywhere between Y 10 and 117; **ancient debris** between Y 8 and 119, most common around Y 15 (see `minecraft:the-nether`).
 
 ## What ores drop
 

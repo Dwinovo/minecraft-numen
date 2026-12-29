@@ -8,7 +8,7 @@ import com.dwinovo.numen.api.voice.VoiceProfile;
 
 /**
  * 她身上绑定的三项库条目:模型档案、人设、声线。每一项是单选:一种库({@link #kind})里的一条,她的绑定({@code binding.json},
- * {@link Bindings})记的是条目的 id({@code 命名空间:文件名})。面板的编辑卡和召唤卡上一并选的绑定都在主人的客户端上办。
+ * {@link Bindings})记的是条目的 id(文件名)。面板的编辑卡和召唤卡上一并选的绑定都在主人的客户端上办。
  * 皮肤不是库条目——它是文件夹里的 png,换皮肤走客户端的 {@code Wardrobe}。
  */
 public enum Slot {

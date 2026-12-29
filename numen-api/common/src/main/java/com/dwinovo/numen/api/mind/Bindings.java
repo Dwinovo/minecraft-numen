@@ -19,7 +19,7 @@ import java.util.Map;
  * 改名不动它。
  *
  * <pre>{@code
- * {"v": 2, "provider": "my:档案", "persona": "minecraft:小焰", "voice": "my:派蒙", "skills": ["minecraft:mining-and-ores"],
+ * {"v": 2, "provider": "档案", "persona": "minecraft:小焰", "voice": "派蒙", "skills": ["minecraft:mining-and-ores"],
  *  "skin": "<哈希>-<粗细>"}
  * }</pre>
  * 多选的一项不在文件里是"没定过",空表是"定成空的"。

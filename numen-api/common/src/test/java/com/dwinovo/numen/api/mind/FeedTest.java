@@ -26,9 +26,9 @@ class FeedTest {
             Cause.of(Cause.NO_KEY, "我的档案"), true, new LoopStatus.Doing("plugin.activity.dig", List.of("64")), 0.5,
             List.of(new EventQueue.Preview(1L, "query", "<query>去挖矿</query>")), "numen.loop.compacting", null,
             goal(), 1200, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 9000, 2, 41, 128000,
-            Map.of(Slot.PERSONA, EntryId.mine("p1"), Slot.PROVIDER, EntryId.mine("prov1"),
-                    Slot.VOICE, new EntryId("numen", "v1")),
-            Map.of(Mount.SKILLS, List.of(new EntryId("minecraft", "the-end"), EntryId.mine("钓鱼"))),
+            Map.of(Slot.PERSONA, EntryId.own("p1"), Slot.PROVIDER, EntryId.own("prov1"),
+                    Slot.VOICE, EntryId.own("v1")),
+            Map.of(Mount.SKILLS, List.of(EntryId.own("the-end"), EntryId.own("钓鱼"))),
             "s1", List.of("call_1", "call_2"), 17,
             com.dwinovo.numen.api.mind.TurnOrigin.message("Mining crew", "Alex"));
 

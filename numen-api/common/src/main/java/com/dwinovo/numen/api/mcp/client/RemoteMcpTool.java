@@ -47,7 +47,7 @@ public final class RemoteMcpTool implements NumenTool {
     private final ToolHints hints;
 
     /**
-     * @param entryId    它所属的那台服务器在库里的名字({@code 命名空间:名字})
+     * @param entryId    它所属的那台服务器在库里的 id
      * @param main       大脑所在的主线程:调用的结果经它回来
      * @param takenNames 本批已用掉的模型侧工具名;构造时会把自己这个加进去(见 {@link McpToolName}）
      */

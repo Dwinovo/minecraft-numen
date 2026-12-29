@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.EntryWords;
 import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
@@ -357,8 +358,8 @@ public final class SetupPage {
         for (int i = 0; i < values.size(); i++) {
             Object v = values.get(i);
             var persona = v instanceof EntryId id ? ClientLibraries.persona(id) : null;
-            String line = persona == null || persona.oneLine().isEmpty() ? null : persona.oneLine();
-            y += PageKit.radioRow(frame, "persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
+            String line = persona == null ? "" : EntryWords.meta(persona.base(), persona.oneLine());   // 名字相同的靠来源分得清
+            y += PageKit.radioRow(frame, "persona:" + i, x, y, w, names.get(i), line.isEmpty() ? null : line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
                     RowPlace.of(i, values.size()), () -> rows.draft().set(Item.PERSONA, v));
         }
         PageKit.groupFrame(frame, x, top, w, y - top);

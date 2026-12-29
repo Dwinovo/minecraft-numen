@@ -154,11 +154,16 @@ public final class ChatCommands {
                 : command.completeArgs(loop, body.substring(sp).stripLeading());
     }
 
+    /** 打的是命令的开头;插件带来的技能({@code tlm:maid-keeping})不打插件名也找得到。 */
+    private static boolean matches(String name, String typed) {
+        return name.startsWith(typed) || name.substring(name.indexOf(':') + 1).startsWith(typed);
+    }
+
     private static List<Completion> commandCompletions(CompanionView loop, String prefix) {
         String p = prefix.toLowerCase(Locale.ROOT);
         List<ChatCommand> matched = new ArrayList<>();
         for (ChatCommand c : all(loop)) {
-            if (c.name().toLowerCase(Locale.ROOT).startsWith(p)) {
+            if (matches(c.name().toLowerCase(Locale.ROOT), p)) {
                 matched.add(c);
             }
         }

@@ -53,7 +53,7 @@ description: Minecraft 1.21.1 crafting and smelting facts - the 2x2 and 3x3 grid
 | Boots | 4 | 2 | 3 |
 | Full set | 24 | 15 | 20 (+8 toughness) |
 
-Leather totals 7, gold 11, chainmail 12 (chainmail cannot be crafted), netherite 20 with 12 toughness and knockback resistance. Netherite is not crafted directly: diamond gear is upgraded at a smithing table (see `the-nether`).
+Leather totals 7, gold 11, chainmail 12 (chainmail cannot be crafted), netherite 20 with 12 toughness and knockback resistance. Netherite is not crafted directly: diamond gear is upgraded at a smithing table (see `minecraft:the-nether`).
 
 ## Smelting
 
@@ -96,8 +96,8 @@ A furnace-type block has three slots: **input**, **fuel** and **output**. The ou
 | Smithing table | netherite upgrades and armor trims |
 | Anvil | renames, repairs, and combines enchanted items and books (costs levels) |
 | Grindstone | removes enchantments (returns some experience) and repairs by combining two of the same item |
-| Enchanting table / brewing stand | see `enchanting-and-brewing` |
+| Enchanting table / brewing stand | see `minecraft:enchanting-and-brewing` |
 | Loom | patterns on banners |
 | Cartography table | copies and expands maps |
 
-Most workstations are also villager job sites (see `villagers-and-trading`).
+Most workstations are also villager job sites (see `minecraft:villagers-and-trading`).

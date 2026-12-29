@@ -312,10 +312,10 @@ class PluginRosterTest {
     @Test
     void whatAPluginAddsIsCountedFromWhatItRegistered(@TempDir Path dir) throws IOException {
         Path numenDir = dir.resolve("numen");
-        Files.createDirectories(numenDir.resolve("skills").resolve("p").resolve("a"));
-        Files.createDirectories(numenDir.resolve("skills").resolve("p").resolve("b"));
-        Files.writeString(numenDir.resolve("skills").resolve("p").resolve("a").resolve("SKILL.md"), "x");
-        Files.writeString(numenDir.resolve("skills").resolve("p").resolve("b").resolve("SKILL.md"), "x");
+        Files.createDirectories(numenDir.resolve("skills").resolve("a"));
+        Files.createDirectories(numenDir.resolve("skills").resolve("b"));
+        Files.writeString(numenDir.resolve("skills").resolve("a").resolve("SKILL.md"), "x");
+        Files.writeString(numenDir.resolve("skills").resolve("b").resolve("SKILL.md"), "x");
         Files.createDirectories(numenDir.resolve("modules").resolve("p"));
         Files.writeString(numenDir.resolve("modules").resolve("p").resolve("g.lua"), "return {}");
         PluginRoster roster = roster(dir);

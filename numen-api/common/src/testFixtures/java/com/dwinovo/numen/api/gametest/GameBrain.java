@@ -86,7 +86,7 @@ public final class GameBrain {
                         TOOLS, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a GameTest persona",
                         hub::library,
                         id -> "owner", "gametest"));
-                made.bind(Slot.PERSONA, new EntryId("my", "gametest"));
+                made.bind(Slot.PERSONA, EntryId.own("gametest"));
                 return made;
             });
         }

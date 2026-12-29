@@ -62,18 +62,6 @@ public final class Trees {
         }
     }
 
-    /** 从 {@code from} 起往上,空目录一层层删掉,到 {@code stop}(不含)或遇到不空的为止。 */
-    public static void deleteEmptyParents(Path from, Path stop) {
-        Path dir = from;
-        while (dir != null && !dir.equals(stop) && dir.startsWith(stop) && Files.isDirectory(dir)) {
-            deleteIfEmpty(dir);
-            if (Files.exists(dir)) {
-                return;
-            }
-            dir = dir.getParent();
-        }
-    }
-
     /** 目录是空的就删掉(一层);不空或不在是什么也不做。 */
     public static void deleteIfEmpty(Path dir) {
         if (!Files.isDirectory(dir)) {

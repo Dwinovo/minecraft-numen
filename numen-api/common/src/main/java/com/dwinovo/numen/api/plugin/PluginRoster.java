@@ -270,7 +270,7 @@ public final class PluginRoster {
         synchronized (this) {
             doors = entry(id, null).doors;
         }
-        NumenApi door = new CountingApi(doors.apply(scope), (kind, n) -> count(id, kind, n));
+        NumenApi door = new CountingApi(doors.apply(scope), id, (kind, n) -> count(id, kind, n));
         try {
             for (NumenPlugin setup : setups) {
                 setup.setup(door);

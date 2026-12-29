@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
-import com.dwinovo.numen.api.client.screen.PopupMenu;
 import com.dwinovo.numen.api.client.ui.Animation;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
@@ -12,11 +11,9 @@ import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.widget.Button;
-import com.dwinovo.numen.api.client.ui.widget.ConfirmDialog;
 import com.dwinovo.numen.api.client.ui.widget.ListView;
 import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
-import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 
@@ -24,19 +21,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * 具名条目库的列表分区(NumenUI):一节一节往下排,右键菜单,删除走 {@link ConfirmDialog} 模态闸。
- * 模型配置/声线/人设/皮肤/工具扩展/技能同构——差异全在构造参数(取数、行文案、删除动作)
+ * 具名条目库的列表分区(NumenUI):一节一节往下排。
+ * 模型配置/声线/人设/工具扩展/技能/插件/权限名单同构——差异全在取数、行文案、点一行做什么
  * 与各页声明的节({@link Section}),面板只管几何与交互。
  *
  * <p>样子照原型的设置页({@code .gt}、{@code .grp}、{@code .li}):每一节一行粗体的小标题,下面一个发丝线描边的组——
  * 本节的条目一行一个(名字一行、说明淡字一行),行与行之间一道发丝线,最后一行是"方格里一个加号 + 文字"的新建行;
  * 组下面一两行灰字说明这一节是什么,本节还没有条目时换成空状态的话。页顶的总开关自己一组。
  *
- * <p>点行就是编辑;右键一行弹菜单:编辑、给她用、删除——删除标红放最下面,点了仍先过确认卡。行尾是这一行的开关(库配了的话);
- * 面板对着的那只同伴在用的那条,开关左边挂一枚强调色的勾。换绑、解绑在右键菜单里,即时生效。
+ * <p>全用左键:点一行进它的那一页({@link #withOpen}),改、删、复制都在那一页上;没有自己那一页的行,行尾放一枚图标钮
+ * ({@link #withRowAction})。行尾是这一行的开关(库配了的话);面板对着的那只同伴在用的那条,开关左边挂一枚强调色的勾。
  */
 public final class LibraryListPanel<T> {
 
@@ -97,25 +95,17 @@ public final class LibraryListPanel<T> {
     private static final int ADD_BOX = 13;
 
     private final UiRoot ui = new UiRoot();
-    private final ConfirmDialog confirm = new ConfirmDialog();
-    private final PopupMenu menu = new PopupMenu(Minecraft.getInstance().font);
-    /** 右键点在哪:菜单开着时这一行一直亮着悬停底(Telegram 的右键菜单也这样指明作用在哪一行)。 */
-    private int menuX, menuY;
     /** 列表页轻回执(四层提示制式第③层):删除/克隆/签名成功一句话,自动淡出。
      *  跨 build 持久(host.rebuild 不吞在途消息)。 */
     private final com.dwinovo.numen.api.client.ui.widget.InlineAlert notice =
             new com.dwinovo.numen.api.client.ui.widget.InlineAlert();
     private final Supplier<List<T>> source;
+    /** 条目的身份:开关一翻、改了名,条目内容会变,它不变。 */
+    private final Function<T, String> keyOf;
     private final Function<T, Row> rowOf;
     /** 条目属于哪一节({@link Section#id});每次重读时现取节的清单。 */
     private Function<T, String> groupOf;
     private Supplier<List<Section>> sections = List::of;
-    /** 某一行右键菜单里除了通用几项以外的(如采用自带内容的新版)。 */
-    private Function<T, List<PopupMenu.Item>> extraMenu;
-    private final Function<T, String> deleteMessage;
-    private final Consumer<T> onDeleteConfirmed;
-    private final Consumer<T> onEdit;
-
     // 可选的标题行全局开关(声线库的"启用语音")。
     private String toggleLabelKey;
     private Supplier<Boolean> toggleGet;
@@ -134,19 +124,21 @@ public final class LibraryListPanel<T> {
     }
 
     private RowTail<T> rowTail;
-    /** 点一行进它的下一页(技能的详情);有它时点行不是"编辑",右键菜单里也没有"编辑"。 */
+    /** 点一行进它的那一页;没有的库,点行不做什么(有开关的整行都是开关)。 */
     private Consumer<T> onOpen;
+    /** 行尾的图标钮(权限名单的删除):图标与点了做什么。 */
+    private String rowActionIcon;
+    private Consumer<T> rowAction;
+    /** 这一帧指针在哪:行尾的图标钮按它亮。 */
+    private int mouseX, mouseY;
     /** 行内开关的滑动动画:一次只翻一行,记住它并逐帧趋近(其余行取静态位置)。
      *  行控件实例进不了 ListView 的渲染回调,动画状态只能由面板自己拿着。 */
     private int animRow = -1;
     private float animKnob;
     private long lastAnimMs = -1;
     // 可选的行内开关(MCP 服务器的启停):画在行右端。
-    private java.util.function.Predicate<T> toggleOn;
+    private Predicate<T> toggleOn;
     private Consumer<T> toggleFlip;
-    // 可选的绑定动作:给当前同伴用;onUnbind 为 null 的库不许解绑(必须有一个)。
-    private Consumer<T> onBind;
-    private Consumer<T> onUnbind;
     /** 页头右端的图标钮:画与点击都归宿主(设置窗口)。 */
     public record HeaderAction(String icon, String tooltip, Runnable run) {}
 
@@ -168,17 +160,15 @@ public final class LibraryListPanel<T> {
     private final java.util.Map<String, Long> enteredAt = new java.util.HashMap<>();
     private long clock;
     private int listW;
-    private int dimX, dimY, dimW, dimH;
 
-    public LibraryListPanel(Supplier<List<T>> source, Function<T, Row> rowOf,
-                            Function<T, String> deleteMessage,
-                            Consumer<T> onDeleteConfirmed,
-                            Consumer<T> onEdit) {
+    /**
+     * @param keyOf 条目的身份,一张表里不重
+     * @param rowOf 条目这一行写什么
+     */
+    public LibraryListPanel(Supplier<List<T>> source, Function<T, String> keyOf, Function<T, Row> rowOf) {
         this.source = source;
+        this.keyOf = keyOf;
         this.rowOf = rowOf;
-        this.deleteMessage = deleteMessage;
-        this.onDeleteConfirmed = onDeleteConfirmed;
-        this.onEdit = onEdit;
     }
 
     /** 整张表就一节的那一节的 id。 */
@@ -207,14 +197,8 @@ public final class LibraryListPanel<T> {
         return this;
     }
 
-    /** 右键菜单里再加几项(在通用几项的前面,与它们之间一道分隔线)。 */
-    public LibraryListPanel<T> withMenu(Function<T, List<PopupMenu.Item>> extra) {
-        this.extraMenu = extra;
-        return this;
-    }
-
-    /** 行内启停开关(行右端的小开关;有编辑的库行体点击仍=编辑,没有的整行都是开关)。 */
-    public LibraryListPanel<T> withRowToggle(java.util.function.Predicate<T> isOn, Consumer<T> flip) {
+    /** 行内启停开关(行右端的小开关;点得进一页的行,行体点击仍是进去,别的整行都是开关)。 */
+    public LibraryListPanel<T> withRowToggle(Predicate<T> isOn, Consumer<T> flip) {
         this.toggleOn = isOn;
         this.toggleFlip = flip;
         return this;
@@ -222,16 +206,23 @@ public final class LibraryListPanel<T> {
 
     /** 鼠标悬停的行条目(仅行体,行尾开关热区不算)——宿主 render 末尾取来画 tooltip。 */
     public T entryAtBody(double mx, double my) {
-        if (list == null || ui.hasOverlay()) return null;
+        if (list == null) return null;
         int row = list.rowAt(my);
         if (row < 0 || row >= lines.size() || !list.contains(mx, my) || !lines.get(row).live()) return null;
         if (toggleOn != null && mx - list.x() >= listW - TOGGLE_ZONE) return null;
         return lines.get(row).item();
     }
 
-    /** 点一行进它的下一页(行尾一枚 ›)。 */
+    /** 点一行进它的那一页;没有行尾开关的库,行尾一枚 › 指明点得进去。 */
     public LibraryListPanel<T> withOpen(Consumer<T> open) {
         this.onOpen = open;
+        return this;
+    }
+
+    /** 行尾的图标钮。 */
+    public LibraryListPanel<T> withRowAction(String icon, Consumer<T> action) {
+        this.rowActionIcon = icon;
+        this.rowAction = action;
         return this;
     }
 
@@ -260,17 +251,6 @@ public final class LibraryListPanel<T> {
         return this;
     }
 
-    /**
-     * 绑定:{@code onBind} 把该条目给当前同伴用(即时生效);{@code onUnbind} 为 null 表示这库
-     * 不许解绑(如模型档案——同伴必须有一个端点)。只在 Row.marked 非 null(= 有同伴被选中)的行
-     * 出现在右键菜单里。
-     */
-    public LibraryListPanel<T> withBind(Consumer<T> onBind, Consumer<T> onUnbind) {
-        this.onBind = onBind;
-        this.onUnbind = onUnbind;
-        return this;
-    }
-
     /** 抬头右端的图标钮(如人格、技能库的 ↻ 重扫)。 */
     public LibraryListPanel<T> withHeaderAction(String icon, String tooltip, Runnable run) {
         this.headerAction = new HeaderAction(icon, tooltip, run);
@@ -288,17 +268,11 @@ public final class LibraryListPanel<T> {
         return this;
     }
 
-    /** {@code x,y} = 标题行左上;{@code dim*} = 浮层能用的区域,也是删除确认的暗幕覆盖区(整块设置面板)。 */
-    public void build(int x, int y, int w, int h, int dimX, int dimY, int dimW, int dimH) {
-        this.dimX = dimX;
-        this.dimY = dimY;
-        this.dimW = dimW;
-        this.dimH = dimH;
-        ui.setViewport(dimX, dimY, dimX + dimW, dimY + dimH);
+    /** {@code x,y} = 标题行左上。 */
+    public void build(int x, int y, int w, int h) {
         this.listW = w;
         double keepScroll = list != null ? list.scrollY() : 0;
         ui.clear();
-        menu.closeOverlay();   // 浮层通道随重建清空了,开着的菜单跟着收起(淡出)
 
         // 这一页叫什么写在页头上,全局开关是列表第一行,新建在各节里(见 Section.add);
         // 只有文字附加钮才留一行抬头
@@ -348,10 +322,9 @@ public final class LibraryListPanel<T> {
         }
         dropFadedOut(nowMs);
         advanceRowToggleAnim(nowMs);
-        // 菜单开着:底下的行按右键那一点取悬停,被右键的那一行一直亮着;菜单自己按真实指针走
-        boolean menuUp = menu.isOpen();
-        ui.renderContent(s, c, menuUp ? menuX : mx, menuUp ? menuY : my, nowMs);
-        ui.renderOverlayLayer(s, c, mx, my, nowMs);
+        mouseX = mx;
+        mouseY = my;
+        ui.render(s, c, mx, my, nowMs);
     }
 
     private boolean isOn(Line<T> line) {
@@ -372,31 +345,12 @@ public final class LibraryListPanel<T> {
         if (Math.abs(animKnob - target) < 0.01f) animRow = -1;
     }
 
-    /** 左键照常分发;右键在一行上弹出这一行的菜单。 */
     public boolean mouseClicked(double mx, double my, int button) {
-        if (list == null) return false;
-        if (button != 1) return ui.mouseClicked(mx, my, button);
-        if (ui.hasOverlay()) {
-            // 菜单开着:右键点在菜单外就是收起(同左键);确认卡开着:卡上的键只认左键,右键吞掉
-            return !menu.isOpen() || ui.mouseClicked(mx, my, button);
-        }
-        int index = list.contains(mx, my) ? list.rowAt(my) : -1;
-        if (index < 0 || index >= lines.size() || !lines.get(index).live()) return false;
-        List<PopupMenu.Item> items = menuItems(lines.get(index).item());
-        if (items.isEmpty()) return false;
-        menuX = (int) mx;
-        menuY = (int) my;
-        menu.open(ui, items, menuX, menuY);
-        return true;
+        return list != null && button == 0 && ui.mouseClicked(mx, my, button);
     }
 
     public boolean mouseScrolled(double mx, double my, double delta) {
         return list != null && ui.mouseScrolled(mx, my, delta);
-    }
-
-    /** ESC 收起菜单、关删除确认(= 取消);其余键列表不吃。 */
-    public boolean keyPressed(int keyCode, int modifiers) {
-        return list != null && ui.keyPressed(keyCode, modifiers);
     }
 
     // ---- 内部 ----
@@ -418,7 +372,7 @@ public final class LibraryListPanel<T> {
             if (mine.isEmpty() && !sec.always() && sec.add() == null) continue;
             if (sec.title() != null) next.add(new Line<>(Kind.HEADING, null, sec, null, 0));
             for (T e : mine) {
-                next.add(new Line<>(Kind.ITEM, e, sec, keyOf(e), 0));
+                next.add(new Line<>(Kind.ITEM, e, sec, keyOf.apply(e), 0));
             }
             if (sec.add() != null) next.add(new Line<>(Kind.ADD, null, sec, null, 0));
             String about = mine.isEmpty() && sec.emptyAbout() != null ? sec.emptyAbout() : sec.about();
@@ -427,11 +381,6 @@ public final class LibraryListPanel<T> {
         fadeChanges(next);
         lines = next;
         list.setItems(lines);
-    }
-
-    /** 条目的身份:同一节里的名字(开关一翻条目内容会变,身份不能跟着变)。 */
-    private String keyOf(T e) {
-        return groupOf.apply(e) + " " + rowOf.apply(e).name();
     }
 
     /**
@@ -584,7 +533,12 @@ public final class LibraryListPanel<T> {
             s.drawIcon(Sprites.CHECK, tail - ICON, ry + (rh - ICON) / 2f, ICON, c.accent());
             tail -= ICON + TAIL_GAP;
         }
-        if (onOpen != null) {
+        if (rowAction != null) {
+            boolean over = mouseY >= ry && mouseY < ry + rh && inRowAction(mouseX - rx);
+            s.drawIcon(rowActionIcon, tail - ICON, ry + (rh - ICON) / 2f, ICON, over ? c.danger() : c.textMuted());
+            tail -= ICON + TAIL_GAP;
+        }
+        if (onOpen != null && toggleOn == null) {
             // 点了会进下一页的行:行尾一枚淡的 ›
             s.drawIcon("right", tail - ICON, ry + (rh - ICON) / 2f, ICON, c.textMuted());
             tail -= ICON + TAIL_GAP;
@@ -629,63 +583,21 @@ public final class LibraryListPanel<T> {
         }
         if (!line.live()) return false;
         T e = line.item();
-        if (toggleOn != null && rowOf.apply(e).toggle() && (onEdit == null || xInRow >= listW - TOGGLE_ZONE)) {
-            // 点开关翻转;没有编辑的库(技能)整行都是开关——Telegram 设置里带开关的行点哪儿都翻
+        if (toggleOn != null && rowOf.apply(e).toggle() && (onOpen == null || xInRow >= listW - TOGGLE_ZONE)) {
+            // 点开关翻转;行没有自己那一页的库(插件)整行都是开关——Telegram 设置里带开关的行点哪儿都翻
             animRow = index;                                  // 从翻转前的位置起步滑动
             animKnob = toggleOn.test(e) ? 1f : 0f;
             toggleFlip.accept(e);
             return true;
         }
-        if (onOpen != null) onOpen.accept(e);
-        else if (onEdit != null) onEdit.accept(e);
+        if (rowAction != null && inRowAction(xInRow)) rowAction.accept(e);
+        else if (onOpen != null) onOpen.accept(e);
         return true;
     }
 
-    /** 这一行的右键菜单:编辑、给她用/不再使用,删除标红放最下面、前面一道分隔线。 */
-    private List<PopupMenu.Item> menuItems(T e) {
-        Row row = rowOf.apply(e);
-        List<PopupMenu.Item> items = new ArrayList<>();
-        if (extraMenu != null) {
-            items.addAll(extraMenu.apply(e));
-            if (!items.isEmpty()) items.add(PopupMenu.SEPARATOR);
-        }
-        if (onEdit != null) {
-            items.add(new PopupMenu.Item(Sprites.EDIT, t(ModLanguageData.Keys.EDIT_TITLE), false,
-                    () -> onEdit.accept(e)));
-        }
-        if (onBind != null && row.marked() != null) {
-            if (!row.marked()) {
-                items.add(new PopupMenu.Item(Sprites.CHECK, t("numen.menu.use"), false, () -> {
-                    onBind.accept(e);
-                    refresh();
-                    noticeSuccess(net.minecraft.network.chat.Component
-                            .translatable("numen.gui.list.bound", row.name()).getString());
-                }));
-            } else if (onUnbind != null) {
-                items.add(new PopupMenu.Item(Sprites.CHECK, t("numen.menu.stop_using"), false, () -> {
-                    onUnbind.accept(e);
-                    refresh();
-                    noticeSuccess(t("numen.gui.list.bind_cleared"));
-                }));
-            }
-        }
-        if (deleteMessage != null) {
-            if (!items.isEmpty()) items.add(PopupMenu.SEPARATOR);
-            items.add(new PopupMenu.Item(Sprites.DELETE, t("numen.dismiss.delete"), true, () -> askDelete(e)));
-        }
-        return items;
-    }
-
-    private void askDelete(T e) {
-        confirm.open(ui, dimX, dimY, dimW, dimH, deleteMessage.apply(e),
-                t(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), t("numen.dismiss.delete"),
-                () -> {
-                    String name = rowOf.apply(e).name();
-                    onDeleteConfirmed.accept(e);
-                    refresh();
-                    noticeSuccess(net.minecraft.network.chat.Component
-                            .translatable("numen.gui.list.deleted", name).getString());
-                });
+    /** 行里这个横坐标落在行尾图标钮上。 */
+    private boolean inRowAction(double xInRow) {
+        return xInRow >= listW - ROW_INSET - ICON - TAIL_GAP;
     }
 
     private static String t(String key) {

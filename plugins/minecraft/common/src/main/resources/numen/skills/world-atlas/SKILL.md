@@ -20,7 +20,7 @@ These are the complete vanilla lists for 1.21.1; an id that is not here is not v
 
 | id | What it is |
 |---|---|
-| `stronghold` | The End portal room (see `the-end`); libraries with enchanted books. 128 per world in rings around the origin |
+| `stronghold` | The End portal room (see `minecraft:the-end`); libraries with enchanted books. 128 per world in rings around the origin |
 | `village_plains`, `village_desert`, `village_savanna`, `village_snowy`, `village_taiga` | Beds, farms, workstations, villagers to trade with, an iron golem |
 | `mineshaft` / `mineshaft_mesa` | Abandoned tunnels with rails and chest minecarts (iron, gold, diamonds, rails); cave spider spawners in cobwebs. The badlands version is at the surface |
 | `desert_pyramid` | Sandstone temple; 4 chests in a hidden room under the centre; a pressure plate there sets off TNT. Some sand is suspicious sand (brush for pottery sherds) |
@@ -42,7 +42,7 @@ These are the complete vanilla lists for 1.21.1; an id that is not here is not v
 
 | id | What it is |
 |---|---|
-| `fortress` | Nether bricks; blaze spawners, wither skeletons, nether wart (see `the-nether`) |
+| `fortress` | Nether bricks; blaze spawners, wither skeletons, nether wart (see `minecraft:the-nether`) |
 | `bastion_remnant` | Blackstone; piglins, piglin brutes, gold blocks, netherite upgrade templates |
 | `nether_fossil` | A few bone blocks in soul sand valleys |
 | `end_city` | Purpur towers on the outer End islands; shulkers, good loot, elytra on end ships |

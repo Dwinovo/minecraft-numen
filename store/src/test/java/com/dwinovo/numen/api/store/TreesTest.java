@@ -44,17 +44,4 @@ class TreesTest {
 
         assertFalse(Files.exists(dir.resolve("t")));
     }
-
-    @Test
-    void emptyParentsGoOneByOneUpToTheStopAndNoFurther(@TempDir Path dir) throws IOException {
-        put(dir.resolve("root/skills/tlm/maid/references/a.md"), "a");
-        put(dir.resolve("root/skills/numen/x/SKILL.md"), "x");
-        Trees.deleteFile(dir.resolve("root/skills/tlm/maid/references/a.md"));
-
-        Trees.deleteEmptyParents(dir.resolve("root/skills/tlm/maid/references"), dir.resolve("root"));
-
-        assertFalse(Files.exists(dir.resolve("root/skills/tlm")), "空的一路清掉");
-        assertTrue(Files.exists(dir.resolve("root/skills/numen/x/SKILL.md")), "不空的不动");
-        assertTrue(Files.exists(dir.resolve("root")), "停点本身不删");
-    }
 }

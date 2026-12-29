@@ -221,6 +221,11 @@ public final class NumenScreen extends Screen {
                             pendingTipY = y;
                         }
                         @Override public void repaintPalette() { repaint(); }
+                        @Override public void confirm(String question, String action, Runnable run) {
+                            dismissDialog.open(overlayUi, railX, NumenScreen.this.top, panelW, panelH, question,
+                                    I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), action, run);
+                            NumenScreen.this.rebuild();
+                        }
                     });
 
     private String micNotice;

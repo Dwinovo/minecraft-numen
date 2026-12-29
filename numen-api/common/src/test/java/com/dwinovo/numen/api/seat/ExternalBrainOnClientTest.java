@@ -163,7 +163,7 @@ class ExternalBrainOnClientTest {
         model = new Scripted();
         Io io = NumenIo.inline("test");
         Home library = new Home(dir.resolve("library"), io);
-        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
+        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), source -> false);
         venues = new ConsentVenues((companion, id, decision, note) -> answered.add(companion + "#" + id + ":" + decision + ":" + note));
         brains = new ClientBrains(pipe.client(), clientMain::add, companion -> {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, OWNER, new Home(dir.resolve("her"), io),
@@ -171,7 +171,7 @@ class ExternalBrainOnClientTest {
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
                     hub::library, id -> "主人", "test"));
             made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
-                    new com.dwinovo.numen.api.library.EntryId("my", "test"));
+                    com.dwinovo.numen.api.library.EntryId.own("test"));
             return made;
         });
         LoopHands hands = new LoopHands(brains, clientMain::add, () -> Thread.currentThread() == testThread, SCRIPT_ONLY,

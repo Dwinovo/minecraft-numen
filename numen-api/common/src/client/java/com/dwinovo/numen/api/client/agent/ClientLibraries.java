@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.library.NotLoaded;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
@@ -39,17 +40,34 @@ public final class ClientLibraries {
     // ---- 内容库(人设、模型档案、技能、声线、接进来的 MCP 服务器)共有的几项 ----
 
     /**
-     * 一行内容库条目共有的几项:主人有没有把它关掉、是不是 jar 自带的、它和 jar 的关系(改过没有、有没有新版、来源卸载了没有)。
+     * 一行内容库条目共有的几项。
      *
-     * @param id   条目的身份({@code 命名空间:文件名}),建出来就不变
-     * @param name 给人看的名字,改名改的是它
+     * @param id     条目的身份({@link EntryId#toString}),建出来就不变;没加载的插件条目只用来认行
+     * @param name   给人看的名字,改名改的是它;不带来源
+     * @param source 哪个插件带来的;主人自己的是 {@code null}
      */
-    public record Base(String id, String name, boolean enabled, boolean shipped, boolean modified, boolean update,
-                       boolean gone) {}
+    public record Base(String id, String name, boolean enabled, String source) {
+
+        /** 主人自己的:能改能删。插件带来的只读。 */
+        public boolean own() {
+            return source == null;
+        }
+    }
 
     private static Base base(JsonObject o) {
         return new Base(text(o, "id"), text(o, "name"), !o.has("enabled") || o.get("enabled").getAsBoolean(),
-                flag(o, "shipped"), flag(o, "modified"), flag(o, "update"), flag(o, "gone"));
+                text(o, "source"));
+    }
+
+    /** 这条插件带来的,主人自己已经有一条同文件名的(加载没加载都算):再复制一份没有位置。 */
+    public static boolean copied(String kind, Base shipped) {
+        String own = EntryId.parse(shipped.id()).name();
+        for (JsonElement e : entries(kind)) {
+            if (own.equals(text(e.getAsJsonObject(), "id"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean flag(JsonObject o, String key) {
@@ -406,36 +424,50 @@ public final class ClientLibraries {
     // ---- 技能 ----
 
     /**
-     * 技能表的一行。{@code missing}:她挂着它,库里却找不到(删了、换了电脑)——名单留着,行上标"缺失"。
+     * 技能表的一行。{@code skill}:她叫它、主人打命令用的全名({@code tlm:maid-keeping});按来源分了组的地方只写 {@code base} 里的名字。
+     * {@code missing}:她挂着它,库里却没有加载这一条(删了、换了电脑、没加载)——名单留着,行上标"缺失"。
+     * {@code problem}:这一行是放在那儿却没加载的,以及为什么;加载了的是 {@code null}。
      */
-    public record Skill(Base base, String skill, String description, boolean missing) {
+    public record Skill(Base base, String skill, String description, boolean missing, NotLoaded problem) {
 
-        /** 模型看到的技能名({@code SKILL.md} 里的 {@code name:});缺失的那一行是它的 id。 */
-        public String name() {
-            return skill;
-        }
 
         public EntryId id() {
             return EntryId.parse(base.id());
         }
     }
 
-    /** 这台电脑技能库里的全部。 */
+    /** 这台电脑技能库里加载了的全部。 */
     public static List<Skill> skills() {
         List<Skill> out = new ArrayList<>();
         for (JsonElement e : entries(LibraryDesk.SKILL)) {
             JsonObject o = e.getAsJsonObject();
-            out.add(new Skill(base(o), text(o, "skill"), text(o, "description"), false));
+            if (!o.has("notLoaded")) {
+                out.add(new Skill(base(o), text(o, "skill"), text(o, "description"), false, null));
+            }
         }
         return out;
     }
 
-    /** 库里的全部,后面接上她挂着、库里却没有的那几条(标缺失):技能面板与设置里的技能页列的就是它。 */
+    /** 放在那儿却没加载的:主人自己的那几行删得掉。 */
+    public static List<Skill> notLoadedSkills() {
+        List<Skill> out = new ArrayList<>();
+        for (JsonElement e : entries(LibraryDesk.SKILL)) {
+            JsonObject o = e.getAsJsonObject();
+            if (o.has("notLoaded")) {
+                NotLoaded problem = new NotLoaded(text(o, "name"), text(o, "source"),
+                        NotLoaded.Reason.valueOf(text(o, "notLoaded")), text(o, "winner"), text(o, "path"));
+                out.add(new Skill(base(o), problem.name(), null, false, problem));
+            }
+        }
+        return out;
+    }
+
+    /** 加载了的全部,后面接上她挂着、库里却没有的那几条(标缺失):技能面板与设置里的技能页列的就是它。 */
     public static List<Skill> skills(List<EntryId> mounted) {
         List<Skill> out = new ArrayList<>(skills());
         for (EntryId id : mounted) {
             if (out.stream().noneMatch(s -> s.base().id().equals(id.toString()))) {
-                out.add(new Skill(new Base(id.toString(), id.name(), true, false, false, false, false), id.toString(), null, true));
+                out.add(new Skill(new Base(id.toString(), id.name(), true, id.source()), id.toString(), null, true, null));
             }
         }
         return out;

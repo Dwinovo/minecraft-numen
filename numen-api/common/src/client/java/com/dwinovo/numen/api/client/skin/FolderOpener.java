@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 /**
  * 在这台机器的系统文件管理器里打开一个文件夹(原版的 {@link Util.OS#openFile})。Windows 与 macOS 一定有;Linux 靠 {@code xdg-open},
- * 手机上的启动器(FCL 等)没有它——那里打不开,界面改成显示路径,请玩家用手机自带的文件管理器把图放进去(FCL 会把游戏目录通过
+ * 手机上的启动器(FCL 等)没有它——那里打不开,界面改成显示路径,请玩家用手机自带的文件管理器进去(FCL 会把游戏目录通过
  * FolderProvider 交给手机的文件管理器)。
  */
 public final class FolderOpener {
@@ -27,7 +27,7 @@ public final class FolderOpener {
         try {
             Files.createDirectories(dir);
         } catch (IOException e) {
-            Constants.LOG.warn("[numen-skin] cannot create the skin folder {}: {}", dir, e.toString());
+            Constants.LOG.warn("[numen] cannot create the folder {}: {}", dir, e.toString());
             return;
         }
         Util.getPlatform().openFile(dir.toFile());

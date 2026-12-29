@@ -63,7 +63,7 @@ public final class McpConnections {
             this.status = status;
         }
 
-        /** 库里的名字({@code 命名空间:名字})。 */
+        /** 库里的名字。 */
         public String id() { return id; }
         public String name() { return name; }
         public Status status() { return status; }

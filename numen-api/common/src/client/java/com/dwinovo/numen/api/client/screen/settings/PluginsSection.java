@@ -41,9 +41,8 @@ final class PluginsSection extends LibrarySection<ClientLibraries.Plugin> {
     protected LibraryListPanel<ClientLibraries.Plugin> makeList() {
         String about = I18n.get(ModLanguageData.Keys.PLUGIN_ABOUT);
         return new LibraryListPanel<ClientLibraries.Plugin>(
-                ClientLibraries::plugins,
-                p -> new LibraryListPanel.Row(p.name(), meta(p), broken(p), null, p.toggle()),
-                null, null, null)
+                ClientLibraries::plugins, ClientLibraries.Plugin::id,
+                p -> new LibraryListPanel.Row(p.name(), meta(p), broken(p), null, p.toggle()))
                 .withSections(p -> p.source().name(), () -> List.of(
                         new LibraryListPanel.Section(PluginRoster.Source.BUNDLED.name(),
                                 I18n.get(ModLanguageData.Keys.PLUGIN_BUNDLED), about, null, null, false),

@@ -2,10 +2,9 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
-import com.dwinovo.numen.api.client.screen.PopupMenu;
+import com.dwinovo.numen.api.client.agent.EntryWords;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
-import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.mind.Slot;
@@ -14,18 +13,20 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 条目库的分区页(模型配置、声线、人设、工具扩展、技能、插件):一张 {@link LibraryListPanel},每次选到这个分区重搭一张、
  * 向库要一遍最新的表。各库只说自己的列表怎么搭({@link #makeList})、进页时向库要什么({@link #ask})、悬停一行说什么({@link #tooltip})。
  *
- * <p>内容库共有的几样也在这里:说明行里的标记、自带内容的新版处理、开关、"面板对着的那只同伴绑的是不是这一条"。
+ * <p>内容库共有的几样也在这里:复制与删除、开关、"面板对着的那只同伴绑的是不是这一条"。
  */
 abstract class LibrarySection<T> extends SectionPage {
 
     private LibraryListPanel<T> list;
+    /** 列表此刻在最上面(没有推进来的页盖着)。 */
+    private boolean showing;
 
     LibrarySection(Host host) {
         super(host);
@@ -46,6 +47,7 @@ abstract class LibrarySection<T> extends SectionPage {
     void entered() {
         list = makeList();
         ask();
+        ClientCompanions.library().ask(Libraries.PLUGIN);   // 来源的写法要插件的名字
     }
 
     private LibraryListPanel<T> list() {
@@ -60,7 +62,7 @@ abstract class LibrarySection<T> extends SectionPage {
 
     @Override
     protected void build() {
-        list().build(bodyX(), contentTop(), bodyW(), contentH(), x, y, w, h);
+        list().build(bodyX(), contentTop(), bodyW(), contentH());
     }
 
     @Override
@@ -82,22 +84,56 @@ abstract class LibrarySection<T> extends SectionPage {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int modifiers) {
-        return built() && list().keyPressed(keyCode, modifiers);   // Esc 收菜单、关删除确认
+    public void shown() {
+        showing = true;
     }
 
-    // ---- 内容库共有的几样 ----
-
-    /** 说明行:关着、自带、改过、有新版、来源卸载了,这些标记在前,各库自己的说明在后。 */
-    static String meta(ClientLibraries.Base b, String detail) {
-        List<String> tags = new ArrayList<>();
-        if (!b.enabled()) tags.add(I18n.get(ModLanguageData.Keys.LIBRARY_OFF));
-        if (b.shipped()) tags.add(I18n.get(ModLanguageData.Keys.LIBRARY_SHIPPED));
-        if (b.modified()) tags.add(I18n.get(ModLanguageData.Keys.LIBRARY_MODIFIED));
-        if (b.update()) tags.add(I18n.get(ModLanguageData.Keys.LIBRARY_UPDATE));
-        if (b.gone()) tags.add(I18n.get(ModLanguageData.Keys.LIBRARY_GONE));
-        return tags.isEmpty() ? detail : String.join(" · ", tags) + " · " + detail;
+    @Override
+    public void hidden() {
+        showing = false;
     }
+
+    // ---- 内容库共有的几样:条目页上的行 ----
+
+    /** 从哪来。 */
+    static EntryPage.Line sourceLine(ClientLibraries.Base b) {
+        return EntryPage.Line.fact("source", I18n.get(ModLanguageData.Keys.ENTRY_SOURCE), EntryWords.source(b.source()));
+    }
+
+    /**
+     * 把插件带来的这一条复制成主人自己的:回到列表,复制好了把新的那一条的 id 交给 {@code open} 打开(没办成的原因列表自己画)。
+     * 他已经有一条同文件名的,这一行只写明,点不动。
+     */
+    protected final EntryPage.Line copyLine(String kind, ClientLibraries.Base shipped, Consumer<String> open) {
+        String label = I18n.get(ModLanguageData.Keys.ENTRY_COPY);
+        if (ClientLibraries.copied(kind, shipped)) {
+            return EntryPage.Line.fact("copy", label, I18n.get(ModLanguageData.Keys.ENTRY_COPIED));
+        }
+        return EntryPage.Line.action("copy", label, () -> {
+            host.pop();
+            JsonObject body = new JsonObject();
+            body.addProperty("id", shipped.id());
+            ClientCompanions.library().request(kind, LibraryDesk.COPY, body, reply -> {
+                if (reply.ok() && showing) open.accept(reply.created());
+            });
+        });
+    }
+
+    /** 删掉主人自己的这一条;{@code question} 见 {@link #askDelete}。 */
+    protected final EntryPage.Line deleteLine(String kind, ClientLibraries.Base own, String question) {
+        return EntryPage.Line.danger("delete", I18n.get("numen.dismiss.delete"), () -> askDelete(kind, own, question));
+    }
+
+    /** 问一句({@code question} 是语言文件的键,填进条目的名字),点了删除才删;删完回到列表,在那儿留一句回执。 */
+    protected final void askDelete(String kind, ClientLibraries.Base own, String question) {
+        host.confirm(I18n.get(question, own.name()), I18n.get("numen.dismiss.delete"), () -> {
+            ClientCompanions.library().delete(kind, own.id());
+            host.pop();
+            list().noticeSuccess(I18n.get("numen.gui.list.deleted", own.name()));
+        });
+    }
+
+    // ---- 内容库共有的几样:开关与绑定 ----
 
     static void request(String kind, String op, ClientLibraries.Base b) {
         JsonObject body = new JsonObject();
@@ -110,35 +146,9 @@ abstract class LibrarySection<T> extends SectionPage {
         request(kind, b.enabled() ? Libraries.DISABLE : Libraries.ENABLE, b);
     }
 
-    /**
-     * jar 自带条目的右键菜单:jar 又带来新版时,采用新版或保留自己的(这一版不再提示);改过的,可以"恢复默认"——丢掉
-     * 自己的改动、取回 jar 里的这一版。
-     */
-    static List<PopupMenu.Item> updateMenu(String kind, ClientLibraries.Base b) {
-        List<PopupMenu.Item> items = new ArrayList<>();
-        if (b.update()) {
-            items.add(new PopupMenu.Item(Sprites.CHECK, I18n.get(ModLanguageData.Keys.LIBRARY_ACCEPT), false,
-                    () -> request(kind, LibraryDesk.ACCEPT, b)));
-            items.add(new PopupMenu.Item(Sprites.EDIT, I18n.get(ModLanguageData.Keys.LIBRARY_DISMISS), false,
-                    () -> request(kind, LibraryDesk.DISMISS, b)));
-        }
-        if (b.modified() && !b.gone()) {
-            items.add(new PopupMenu.Item(Sprites.CHECK, I18n.get(ModLanguageData.Keys.LIBRARY_RESTORE), false,
-                    () -> request(kind, LibraryDesk.RESTORE, b)));
-        }
-        return items;
-    }
-
     /** 面板对着的那只同伴这一项绑的是不是这一条:库列表行尾的勾按它画。面板没对着哪一只是 {@code null}(这一列不画)。 */
     protected final Boolean bound(Slot slot, String entryId) {
         return host.uuid() == null ? null : ClientCompanions.getOrCreate(host.uuid()).binds(slot, entryId);
-    }
-
-    /** 把这一条绑给面板对着的那只同伴({@code entryId} 为 {@code null} = 不绑);没对着哪一只就不动。 */
-    protected final void bind(Slot slot, String entryId) {
-        if (host.uuid() != null) {
-            ClientCompanions.getOrCreate(host.uuid()).bind(slot, entryId);
-        }
     }
 
     static boolean nb(String s) {

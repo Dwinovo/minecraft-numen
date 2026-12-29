@@ -143,7 +143,9 @@ public final class PageKit {
             right -= 6;
         }
         if (value != null && !value.isEmpty()) {
-            String v = TextClip.fit(s, value, Math.max(20, (right - ix) / 2));
+            // 名字用不着的地方都给值;两边都长时各占一半
+            int named = Math.max(s.textWidth(label), ds == null ? 0 : s.textWidth(ds));
+            String v = TextClip.fit(s, value, Math.max((right - ix) / 2, right - ix - named - 6));
             right -= s.textWidth(v);
             f.text(v, right, NumenStyle.textTop(y, h), pal.text2());
             right -= 6;
@@ -154,6 +156,14 @@ public final class PageKit {
         if (ds != null) f.text(TextClip.fit(s, ds, room), ix, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
         return h;
+    }
+
+    /** 一行动作(复制、打开文件夹、删除):只有名字,字色 {@code ink} 由调用方给,整行可点。{@code place} 是它在组里的位置。返回这一行的高。 */
+    public static int actionRow(Frame f, String key, int x, int y, int w, String label, int ink, RowPlace place, Runnable run) {
+        ground(f, x, y, w, ROW_H, place, f.hover(key, f.over(x, y, w, ROW_H)));
+        f.text(TextClip.fit(f.surface(), label, w - 2 * ROW_PAD_X), x + ROW_PAD_X, NumenStyle.textTop(y, ROW_H), ink);
+        f.hit(x, y, w, ROW_H, run);
+        return ROW_H;
     }
 
     /**

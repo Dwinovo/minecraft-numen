@@ -22,7 +22,7 @@ import java.util.stream.Stream;
  * 模块返回一张函数表,程序里以模块名直接用({@code plugin.collect()}、{@code plugin.shape.box()});和第 ① 层的表同名的模块给那张表加函数。
  *
  * <p>它是 jar 里发的东西在进程里的一份登记:登记那一刻拦会坏事的,并给写法检查({@code ApiTester})与不带磁盘的文档读("只有出厂那一套"
- * 的 {@link Modules#factory})用。程序真正读的是服务器目录里同步出来的那一份,不是这里。
+ * 的 {@link Modules#factory})用;程序读的也是它({@link Modules})。
  *
  * <p>登记那一刻只拦会坏事的:名字合模块名的规矩(规矩只在 {@link Modules} 一处)、正文读得通(和运行时同一个编译器)、名字谁先
  * 登记归谁。不过当场抛出,模组起不来。开头那行说明、每个函数上面的注释是写法,缺了交给 {@code ApiTester} 的 lint 报告。

@@ -133,10 +133,10 @@ class ContactBrainTest {
         Io io = NumenIo.inline("test");
         Home home = new Home(dir.resolve("her"), io);
         Home library = new Home(dir.resolve("library"), io);
-        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
+        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), source -> false);
         host = new LoopHost(new LoopHost.Parts(HANA, STEVE, home, clientMain::add, pipe.client(), model, CONTACT_TOOLS,
                 () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona", hub::library, id -> "Steve", "test"));
-        host.bind(Slot.PERSONA, new EntryId("my", "test"));
+        host.bind(Slot.PERSONA, EntryId.own("test"));
         var request = Contacts.request(world.database(), world.roster(java.util.Map.of()), seats.notices(), STEVE.toString(),
                 new Action.MakeContacts(Party.companion(HANA.toString()), Party.companion(MOMO.toString()))).get(5, TimeUnit.SECONDS)
                 .orElseThrow();

@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.screen.settings;
 import com.dwinovo.numen.api.client.ClientMachines;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.EntryWords;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
@@ -11,20 +12,20 @@ import com.dwinovo.numen.api.client.voice.TtsBackends;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.mind.Slot;
+import com.dwinovo.numen.api.voice.VoiceProfile;
 import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
 
 import java.util.UUID;
 
 /**
  * 声线:这台电脑上的一种库,她用哪条记在她的绑定里。条目里没有 key——key 按服务存在这台电脑的钥匙串里,没填的那行标红提醒。
- * 列表第一行的总开关是这台电脑自己的设置。行尾的勾 = 面板对着的那只同伴正在用的声线。
+ * 列表第一行的总开关是这台电脑自己的设置。行尾的勾 = 面板对着的那只同伴正在用的声线;给她换在她的编辑页。
  */
-final class VoiceSection extends LibrarySection<ClientLibraries.Voice> {
+final class VoiceSection extends EntrySection<ClientLibraries.Voice> {
 
     VoiceSection(Host host) {
-        super(host);
+        super(host, LibraryDesk.VOICE, ClientLibraries::voices, ClientLibraries.Voice::base, ModLanguageData.Keys.VOICE_DELETE_CONFIRM);
     }
 
     @Override
@@ -39,39 +40,35 @@ final class VoiceSection extends LibrarySection<ClientLibraries.Voice> {
 
     @Override
     protected LibraryListPanel<ClientLibraries.Voice> makeList() {
-        return new LibraryListPanel<ClientLibraries.Voice>(
-                ClientLibraries::voices,
-                e -> {
-                    var voice = e.profile();
-                    if (voice == null) {
-                        return new LibraryListPanel.Row(e.name(), meta(e.base(), "?"), true, null);
-                    }
-                    TtsBackends.Entry backend = TtsBackends.of(voice.backend());
-                    String listed = backend.listed().apply(voice);
-                    String line = I18n.get(ModLanguageData.Keys.VOICE_LIST_META, voice.backend(), nb(listed) ? listed : "?",
-                            Math.round(voice.volume() * 5.0f));
-                    boolean noKey = backend.needsKey()
-                            && ClientMachines.get().keychain().get(voice.keyService()) == null;
-                    if (noKey) line += " · " + I18n.get(ModLanguageData.Keys.VOICE_NO_KEY, voice.keyService());
-                    return new LibraryListPanel.Row(e.name(), meta(e.base(), line), noKey, bound(Slot.VOICE, e.id()));
-                },
-                e -> Component.translatable(ModLanguageData.Keys.VOICE_DELETE_CONFIRM, nv(e.name())).getString(),
-                e -> ClientCompanions.library().delete(LibraryDesk.VOICE, e.id()),
-                this::edit)
-                .withList(ModLanguageData.Keys.VOICE_ADD, ModLanguageData.Keys.VOICE_EMPTY, () -> open(null, VoiceFormPanel.freshDraft()))
-                .withMenu(e -> updateMenu(LibraryDesk.VOICE, e.base()))
+        return listOf(e -> new LibraryListPanel.Row(e.name(), EntryWords.meta(e.base(), about(e)), !readable(e) || lacksKey(e.profile()),
+                        readable(e) ? bound(Slot.VOICE, e.id()) : null))
+                .withList(ModLanguageData.Keys.VOICE_ADD, ModLanguageData.Keys.VOICE_EMPTY, () -> form(null, VoiceFormPanel.freshDraft()))
                 .withRowToggle(e -> e.base().enabled(), e -> flip(LibraryDesk.VOICE, e.base()))
-                // 换绑、解绑走她的绑定,下一句话就用新声线
-                .withBind(e -> bind(Slot.VOICE, e.id()), e -> bind(Slot.VOICE, null))
-                .withToggle(ModLanguageData.Keys.VOICE_ENABLED, ClientPrefs::voiceEnabled, ClientPrefs::setVoiceEnabled)
-                .following(LibraryDesk.VOICE);
+                .withToggle(ModLanguageData.Keys.VOICE_ENABLED, ClientPrefs::voiceEnabled, ClientPrefs::setVoiceEnabled);
     }
 
-    private void edit(ClientLibraries.Voice e) {
-        var voice = e.profile();
-        if (voice == null) {
-            return;   // 读不通的条目没有可改的
-        }
+    @Override
+    protected String about(ClientLibraries.Voice e) {
+        VoiceProfile voice = e.profile();
+        if (voice == null) return "?";
+        String listed = TtsBackends.of(voice.backend()).listed().apply(voice);
+        String line = I18n.get(ModLanguageData.Keys.VOICE_LIST_META, voice.backend(), nb(listed) ? listed : "?",
+                Math.round(voice.volume() * 5.0f));
+        return lacksKey(voice) ? line + " · " + I18n.get(ModLanguageData.Keys.VOICE_NO_KEY, voice.keyService()) : line;
+    }
+
+    private static boolean lacksKey(VoiceProfile voice) {
+        return TtsBackends.of(voice.backend()).needsKey() && ClientMachines.get().keychain().get(voice.keyService()) == null;
+    }
+
+    @Override
+    protected boolean readable(ClientLibraries.Voice e) {
+        return e.profile() != null;
+    }
+
+    @Override
+    protected void edit(ClientLibraries.Voice e) {
+        VoiceProfile voice = e.profile();
         var d = new VoiceFormPanel.Draft();
         d.backend = voice.backend();
         d.name = nv(e.name());
@@ -86,16 +83,16 @@ final class VoiceSection extends LibrarySection<ClientLibraries.Voice> {
         d.textLang = voice.textLang();
         // 存的是增益(0.2~2.0),表单显示 1~10 档
         d.volume = Math.round(Math.clamp(voice.volume(), 0.2f, 2.0f) * 5.0f);
-        open(e.id(), d);
+        form(e.base(), d);
     }
 
-    /** 推进表单页:{@code editId} 为 {@code null} 是新建。 */
-    private void open(String editId, VoiceFormPanel.Draft draft) {
+    /** 推进表单页:{@code editing} 为 {@code null} 是新建。 */
+    private void form(ClientLibraries.Base editing, VoiceFormPanel.Draft draft) {
         VoiceFormPanel form = new VoiceFormPanel(d -> {
-            save(editId, d);
+            save(editing, d);
             host.pop();
-        }, host::pop);
-        host.push(new FormPage(host, title(), editId == null ? I18n.get(ModLanguageData.Keys.VOICE_ADD) : draft.name,
+        }, host::pop, deletion(editing));
+        host.push(new FormPage(host, title(), editing == null ? I18n.get(ModLanguageData.Keys.VOICE_ADD) : editing.name(),
                 new FormPage.Form() {
                     @Override public void build(int x, int y, int w, int h, UiRoot.Viewport window) {
                         form.open(draft);
@@ -117,14 +114,14 @@ final class VoiceSection extends LibrarySection<ClientLibraries.Voice> {
      * 存一条声线:服务商、音色、参数交给库(不含 key),表单上的 key 存进这台电脑的钥匙串——合成在这台电脑上,key 不离开它。
      * 对着一只同伴新建声线 = 给她配音:新条目的 id 随答复回来,直接绑给发请求时的那只同伴。
      */
-    private void save(String editId, VoiceFormPanel.Draft d) {
+    private void save(ClientLibraries.Base editing, VoiceFormPanel.Draft d) {
         JsonObject body = VoiceFormPanel.profileOf(d).toJson();
         body.addProperty("name", d.name.trim());
-        if (editId != null) {
-            body.addProperty("id", editId);
+        if (editing != null) {
+            body.addProperty("id", editing.id());
         }
         UUID companion = host.uuid();
-        if (editId == null && companion != null) {
+        if (editing == null && companion != null) {
             ClientCompanions.library().put(LibraryDesk.VOICE, body, reply -> {
                 if (reply.created() != null) {
                     ClientCompanions.getOrCreate(companion).bind(Slot.VOICE, reply.created());

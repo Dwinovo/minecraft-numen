@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.client.agent;
 
 import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.library.NotLoaded;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.network.payload.LibraryPayload;
 import com.google.gson.JsonArray;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -45,14 +48,50 @@ class ClientLibrariesBoundTest {
     @Test
     void theSkillsPanelListsTheLibraryAndMarksWhatSheMountsThatTheLibraryLacks() {
         JsonArray own = new JsonArray();
-        own.add(skill("my:fishing", "fishing", "我的钓鱼"));
+        own.add(skill("fishing", "fishing", "我的钓鱼"));
+        JsonObject shipped = skill("tlm:fishing", "tlm:fishing", "插件的钓鱼");
+        shipped.addProperty("source", "tlm");
+        own.add(shipped);
         ClientCompanions.library().onPayload(new LibraryPayload(LibraryDesk.SKILL, own.toString(), ""));
 
-        List<ClientLibraries.Skill> rows = ClientLibraries.skills(List.of(EntryId.mine("fishing"), EntryId.mine("删掉了")));
+        List<ClientLibraries.Skill> rows = ClientLibraries.skills(List.of(EntryId.own("fishing"), EntryId.parse("tlm:卸了")));
 
-        assertEquals(List.of("fishing", "my:删掉了"), rows.stream().map(ClientLibraries.Skill::name).toList());
-        assertEquals(List.of(false, true), rows.stream().map(ClientLibraries.Skill::missing).toList(),
+        assertEquals(List.of("fishing", "tlm:fishing", "tlm:卸了"), rows.stream().map(ClientLibraries.Skill::skill).toList());
+        assertEquals(List.of(false, false, true), rows.stream().map(ClientLibraries.Skill::missing).toList(),
                 "挂着、库里却没有的那一条留在名单上,标缺失");
+    }
+
+    @Test
+    void aSkillThatWasNotLoadedIsNotOneOfTheSkills() {
+        JsonArray table = new JsonArray();
+        table.add(skill("fishing", "fishing", "钓鱼"));
+        JsonObject missed = new JsonObject();
+        missed.addProperty("id", "tlm/angling");
+        missed.addProperty("name", "angling");
+        missed.addProperty("source", "tlm");
+        missed.addProperty("notLoaded", NotLoaded.Reason.DUPLICATE.name());
+        missed.addProperty("winner", "tlm:fishing");
+        missed.addProperty("path", "/numen/skills/angling");
+        table.add(missed);
+        ClientCompanions.library().onPayload(new LibraryPayload(LibraryDesk.SKILL, table.toString(), ""));
+
+        assertEquals(List.of("fishing"), ClientLibraries.skills().stream().map(ClientLibraries.Skill::skill).toList());
+        assertEquals(List.of(new NotLoaded("angling", "tlm", NotLoaded.Reason.DUPLICATE, "tlm:fishing", "/numen/skills/angling")),
+                ClientLibraries.notLoadedSkills().stream().map(ClientLibraries.Skill::problem).toList());
+    }
+
+    @Test
+    void aShippedEntryIsAlreadyCopiedOnceTheOwnerHasOneWithItsFileName() {
+        JsonObject shipped = row("numen:小焰", "自带的");
+        shipped.addProperty("name", "小焰");
+        shipped.addProperty("source", "numen");
+        personas(shipped);
+        ClientLibraries.Base bundled = ClientLibraries.persona(EntryId.parse("numen:小焰")).base();
+
+        assertFalse(bundled.own());
+        assertFalse(ClientLibraries.copied(LibraryDesk.PERSONA, bundled));
+        personas(row("小焰", "我的"), shipped);
+        assertTrue(ClientLibraries.copied(LibraryDesk.PERSONA, bundled));
     }
 
     private static JsonObject skill(String id, String name, String description) {
@@ -64,13 +103,13 @@ class ClientLibrariesBoundTest {
 
     @Test
     void whatSheIsBoundToIsTheEntryWithThatId() {
-        JsonObject renamed = row("my:小焰", "我的");
+        JsonObject renamed = row("小焰", "我的");
         renamed.addProperty("name", "小焰改了名");
-        personas(row("numen:冷面", "自带的"), renamed);
+        personas(row("冷面", "自带的"), renamed);
 
-        assertEquals("我的", ClientLibraries.persona(EntryId.parse("my:小焰")).text());
-        assertEquals("小焰改了名", ClientLibraries.persona(EntryId.parse("my:小焰")).name(), "id 不变,名字是改过的");
-        assertEquals("自带的", ClientLibraries.persona(EntryId.parse("numen:冷面")).text());
-        assertNull(ClientLibraries.persona(EntryId.parse("my:不存在")), "删掉了");
+        assertEquals("我的", ClientLibraries.persona(EntryId.parse("小焰")).text());
+        assertEquals("小焰改了名", ClientLibraries.persona(EntryId.parse("小焰")).name(), "id 不变,名字是改过的");
+        assertEquals("自带的", ClientLibraries.persona(EntryId.parse("冷面")).text());
+        assertNull(ClientLibraries.persona(EntryId.parse("不存在")), "删掉了");
     }
 }

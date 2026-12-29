@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.mind;
 
+import com.dwinovo.numen.api.agent.scope.Handle;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.home.Home;
@@ -38,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class LibraryDeskRenameTest {
 
     private static final UUID OWNER = UUID.randomUUID();
+    /** 这一例里算数的那个插件。 */
+    private static final String SOURCE = "gt_desk";
 
     @TempDir
     Path dir;
@@ -50,7 +53,7 @@ class LibraryDeskRenameTest {
         Io io = Io.direct(e -> {
             throw e;
         });
-        hub = LibraryHub.local(new Home(dir.resolve("library"), io), Switches.inMemory(), List.of(), java.util.Set.of());
+        hub = LibraryHub.local(new Home(dir.resolve("library"), io), Switches.inMemory(), SOURCE::equals);
         ProviderLibrary providers = new ProviderLibrary(hub.library(ProviderLibrary.KIND),
                 new Keys(new Keychain(new Home(dir.resolve("keys"), io))),
                 new ModelCatalog(() -> ""));
@@ -73,11 +76,6 @@ class LibraryDeskRenameTest {
             @Override
             public List<LoopHost> brains() {
                 return List.of();
-            }
-
-            @Override
-            public Shipped.Manifest manifest() {
-                return hub.manifest();
             }
 
             @Override
@@ -122,7 +120,7 @@ class LibraryDeskRenameTest {
     private void renameKeepsTheId(String kind, LibraryKind library, JsonObject draft) {
         draft.addProperty("name", "旧名字");
         String id = create(kind, draft);
-        assertEquals("my:旧名字", id);
+        assertEquals("旧名字", id);
         hub.library(library).setEnabled(EntryId.parse(id), false);
         EntryId bound = EntryId.parse(id);   // 她的绑定与开关记的就是它
 
@@ -143,9 +141,9 @@ class LibraryDeskRenameTest {
     void renamingAPersonaKeepsItsIdAndOnlyTheBodyGoesIntoThePersona() {
         renameKeepsTheId(LibraryDesk.PERSONA, PersonaLibrary.KIND, json("{\"text\":\"## 身份\\n傲娇\"}"));
 
-        assertEquals("## 身份\n傲娇", row(LibraryDesk.PERSONA, "my:旧名字").get("text").getAsString(), "界面拿到的是正文");
-        hub.library(PersonaLibrary.KIND).setEnabled(EntryId.mine("旧名字"), true);
-        assertEquals("## 身份\n傲娇", new PersonaLibrary(hub.library(PersonaLibrary.KIND)).get("my:旧名字").text(),
+        assertEquals("## 身份\n傲娇", row(LibraryDesk.PERSONA, "旧名字").get("text").getAsString(), "界面拿到的是正文");
+        hub.library(PersonaLibrary.KIND).setEnabled(EntryId.own("旧名字"), true);
+        assertEquals("## 身份\n傲娇", new PersonaLibrary(hub.library(PersonaLibrary.KIND)).get("旧名字").text(),
                 "进 <persona> 的只有正文,不带元信息");
     }
 
@@ -164,9 +162,9 @@ class LibraryDeskRenameTest {
         renameKeepsTheId(LibraryDesk.MCP_CLIENT, McpClientConfig.KIND, json("{\"type\":\"http\",\"url\":\"http://127.0.0.1:1/mcp\"}"));
 
         JsonObject off = new JsonObject();
-        off.addProperty("id", "my:旧名字");
+        off.addProperty("id", "旧名字");
         assertNull(desk.handle(OWNER, LibraryDesk.MCP_CLIENT, LibraryDesk.DISCONNECT, off).problem());
-        assertEquals("新名字", row(LibraryDesk.MCP_CLIENT, "my:旧名字").get("name").getAsString(), "连不连写回条目时名字留着");
+        assertEquals("新名字", row(LibraryDesk.MCP_CLIENT, "旧名字").get("name").getAsString(), "连不连写回条目时名字留着");
     }
 
     @Test
@@ -179,8 +177,35 @@ class LibraryDeskRenameTest {
     }
 
     @Test
+    void whatAPluginBringsIsReadOnlyAndCopyingItMakesAnEntryOfHisOwn() throws java.io.IOException {
+        Path jar = java.nio.file.Files.createDirectories(dir.resolve("jar/persona"));
+        java.nio.file.Files.writeString(jar.resolve("小焰.md"), "自带的");
+        Handle bundled = Shipped.bundle(SOURCE, dir.resolve("jar")).orElseThrow();
+        try {
+            String shipped = SOURCE + ":小焰";
+            JsonObject target = new JsonObject();
+            target.addProperty("id", shipped);
+            JsonObject edit = json("{\"name\":\"焰焰\",\"text\":\"改过\"}");
+            edit.addProperty("id", shipped);
+
+            assertEquals(SOURCE, row(LibraryDesk.PERSONA, shipped).get("source").getAsString());
+            assertEquals(Library.READ_ONLY, desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+            assertEquals(Library.READ_ONLY, desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.DELETE, target).problem());
+
+            LibraryDesk.Result copied = desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.COPY, target);
+            assertNull(copied.problem());
+            JsonArray rows = JsonParser.parseString(copied.entries()).getAsJsonArray();
+            assertEquals("小焰", rows.get(rows.size() - 1).getAsJsonObject().get(LibraryDesk.CREATED).getAsString());
+            assertFalse(row(LibraryDesk.PERSONA, "小焰").has("source"), "这一条是他自己的");
+            assertEquals("自带的", row(LibraryDesk.PERSONA, shipped).get("text").getAsString(), "自带的那条还在");
+        } finally {
+            bundled.close();
+        }
+    }
+
+    @Test
     void aLibraryChosenPerCompanionHasNoPlayerSwitch() throws java.io.IOException {
-        Path skill = java.nio.file.Files.createDirectories(dir.resolve("library/skills/gt/masonry"));
+        Path skill = java.nio.file.Files.createDirectories(dir.resolve("library/skills/masonry"));
         java.nio.file.Files.writeString(skill.resolve("SKILL.md"), """
                 ---
                 name: masonry
@@ -191,17 +216,17 @@ class LibraryDeskRenameTest {
                 """);
         assertNull(desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.RELOAD, new JsonObject()).problem());
         JsonObject target = new JsonObject();
-        target.addProperty("id", "gt:masonry");
+        target.addProperty("id", "masonry");
 
         assertEquals("unknown operation", desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.DISABLE, target).problem(),
                 "技能按同伴挂:用不用只看挂没挂在她身上,没有玩家层的开关");
         assertEquals("unknown operation", desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.ENABLE, target).problem());
-        assertFalse(row(LibraryDesk.SKILL, "gt:masonry").has("enabled"), "行上不带开关");
+        assertFalse(row(LibraryDesk.SKILL, "masonry").has("enabled"), "行上不带开关");
     }
 
     @Test
     void aMarkdownEntryKeepsTheFrontMatterItDidNotSetAcrossARenameAndABodyEdit() throws java.io.IOException {
-        Path file = dir.resolve("library/persona/my/小焰.md");
+        Path file = dir.resolve("library/persona/小焰.md");
         java.nio.file.Files.createDirectories(file.getParent());
         java.nio.file.Files.writeString(file, """
                 ---
@@ -214,7 +239,7 @@ class LibraryDeskRenameTest {
                 """);
         assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.RELOAD, new JsonObject()).problem());
 
-        JsonObject renamed = json("{\"id\":\"my:小焰\",\"name\":\"焰焰\",\"text\":\"新正文\"}");
+        JsonObject renamed = json("{\"id\":\"小焰\",\"name\":\"焰焰\",\"text\":\"新正文\"}");
         assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, renamed).problem());
         assertEquals("""
                 ---
@@ -225,10 +250,10 @@ class LibraryDeskRenameTest {
 
                 新正文
                 """,
-                hub.library(PersonaLibrary.KIND).findAny(EntryId.mine("小焰")).text(),
+                hub.library(PersonaLibrary.KIND).findAny(EntryId.own("小焰")).text(),
                 "只换名字那一项,在原处;别的键原样、次序不变");
 
-        JsonObject back = json("{\"id\":\"my:小焰\",\"name\":\"小焰\",\"text\":\"新正文\"}");
+        JsonObject back = json("{\"id\":\"小焰\",\"name\":\"小焰\",\"text\":\"新正文\"}");
         assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, back).problem());
         assertEquals("""
                 ---
@@ -238,7 +263,7 @@ class LibraryDeskRenameTest {
 
                 新正文
                 """,
-                hub.library(PersonaLibrary.KIND).findAny(EntryId.mine("小焰")).text(),
+                hub.library(PersonaLibrary.KIND).findAny(EntryId.own("小焰")).text(),
                 "名字改回文件名:名字那一项拿掉,别的留着");
     }
 }

@@ -32,8 +32,8 @@ class SkillToolTest {
 
     @BeforeAll
     static void install() throws IOException {
-        // 技能是主人库里的目录:skills/<命名空间>/<技能>/SKILL.md
-        Path skill = Files.createDirectories(home.resolve("server").resolve("skills").resolve("gt").resolve("lumber"));
+        // 技能是主人库里的目录:skills/<技能>/SKILL.md
+        Path skill = Files.createDirectories(home.resolve("server").resolve("skills").resolve("lumber"));
         Files.writeString(skill.resolve(SkillRegistry.SKILL_FILENAME), """
                 ---
                 name: lumber
@@ -44,7 +44,7 @@ class SkillToolTest {
 
                 Start from the lowest log.
                 """);
-        Path off = Files.createDirectories(home.resolve("server").resolve("skills").resolve("gt").resolve("masonry"));
+        Path off = Files.createDirectories(home.resolve("server").resolve("skills").resolve("masonry"));
         Files.writeString(off.resolve(SkillRegistry.SKILL_FILENAME), """
                 ---
                 name: masonry
@@ -54,10 +54,9 @@ class SkillToolTest {
                 # Walls
                 """);
         LibraryHub hub = LibraryHub.local(new com.dwinovo.numen.api.home.Home(home.resolve("server"),
-                com.dwinovo.numen.api.NumenIo.inline("test")), com.dwinovo.numen.api.library.Switches.inMemory(),
-                java.util.List.of(), java.util.Set.of());
+                com.dwinovo.numen.api.NumenIo.inline("test")), com.dwinovo.numen.api.library.Switches.inMemory(), source -> false);
         Library library = hub.library(SkillRegistry.KIND);
-        skills = SkillRegistry.of(library, () -> java.util.List.of(new EntryId("gt", "lumber")));   // 她身上只挂着 lumber
+        skills = SkillRegistry.of(library, () -> java.util.List.of(EntryId.own("lumber")));   // 她身上只挂着 lumber
     }
 
     private static String call(String args) {

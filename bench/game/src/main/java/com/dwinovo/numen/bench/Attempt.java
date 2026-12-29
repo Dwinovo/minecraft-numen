@@ -112,7 +112,7 @@ final class Attempt {
     /** 她闲下来保持这么久算收工。 */
     static final int SETTLE_TICKS = 60;
     /** 评测里她绑的人设的 id;正文是内置默认人设,与档案、服主的配置无关。 */
-    private static final EntryId BENCH_PERSONA = EntryId.mine("bench");
+    private static final EntryId BENCH_PERSONA = EntryId.own("bench");
     /** 她叫这个名字,主人叫那个。 */
     private static final String HER_NAME = "Numen";
     private static final String OWNER_NAME = "Owner";

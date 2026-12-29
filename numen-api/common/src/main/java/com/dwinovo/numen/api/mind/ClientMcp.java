@@ -8,7 +8,6 @@ import com.dwinovo.numen.api.keys.Keychain;
 import com.dwinovo.numen.api.keys.KeychainCredentials;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.Library;
-import com.dwinovo.numen.api.library.Shelf;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
 import com.dwinovo.numen.api.mcp.client.RemoteMcpTool;
 import com.dwinovo.numen.api.mcp.client.RemoteTools;
@@ -60,7 +59,7 @@ public final class ClientMcp implements ToolBook {
 
     /** 库变了:连接跟上。 */
     public void reconcile() {
-        connections.reconcile(specs(library.shelf()));
+        connections.reconcile(specs(library));
     }
 
     /** 放手:连接都断开。 */
@@ -88,10 +87,10 @@ public final class ClientMcp implements ToolBook {
         return library.find(EntryId.parse(remote.entryId())) != null;
     }
 
-    /** 货架里的服务器:库里的名字 → 怎么连。读不通的一条记一笔并跳过。 */
-    private static Map<String, McpServerSpec> specs(Shelf shelf) {
+    /** 库里的服务器:条目的 id → 怎么连。读不通的一条记一笔并跳过。 */
+    private static Map<String, McpServerSpec> specs(Library library) {
         Map<String, McpServerSpec> out = new LinkedHashMap<>();
-        for (Shelf.Item item : shelf.items()) {
+        for (Library.Entry item : library.entries()) {
             try {
                 out.put(item.id().toString(), McpServerSpec.read(item.id().name(), item.text()));
             } catch (RuntimeException unreadable) {

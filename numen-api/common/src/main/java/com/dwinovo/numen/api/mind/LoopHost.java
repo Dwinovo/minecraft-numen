@@ -1148,12 +1148,12 @@ public final class LoopHost implements ClientContext {
         }
     }
 
-    /** 给她看的名字:库里那一条的名字(技能就是 {@code name:});库里找不到的写 id。 */
+    /** 给她看的名字:库里那一条的全名(技能表里写的就是它);库里找不到的写 id。 */
     private List<String> names(Mount mount, List<EntryId> ids) {
         Library library = parts.libraries().apply(mount.kind());
         return ids.stream().map(id -> {
             Library.Entry entry = library.findAny(id);
-            return entry == null ? id.toString() : entry.name();
+            return entry == null ? id.toString() : entry.fullName();
         }).toList();
     }
 

@@ -154,14 +154,19 @@ public interface NumenApi {
     <T> void codec(Class<T> type, Codec<T> codec);
 
     /**
-     * 把你 jar 里的内置内容交给 Numen API:一个 {@code numen/} 目录,里面是 {@code <库>/<命名空间>/<名字>}——技能
-     * ({@code skills/<命名空间>/<技能>/SKILL.md})、Lua 模块({@code modules/<命名空间>/<命名空间>.lua} 是名字空间的函数,{@code modules/<命名空间>/<库名>.lua} 是一个库)、人设
-     * ({@code persona/<命名空间>/<名字>.md})、模型档案({@code provider/…})、MCP 工具({@code mcp/…})。命名空间写你自己的 id。
+     * 把你 jar 里的内置内容交给 Numen API:一个 {@code numen/} 目录。里面是各种库的条目——技能({@code skills/<名字>/SKILL.md})、人设
+     * ({@code persona/<名字>.md})、模型档案({@code provider/<名字>.json})、声线({@code voice/<名字>.json})、MCP 工具
+     * ({@code mcp/<名字>.json})——和 Lua 模块({@code modules/<命名空间>/<命名空间>.lua} 是名字空间的函数,{@code modules/<命名空间>/<库名>.lua}
+     * 是一个库;命名空间写你自己的 id)。
      *
-     * <p>Lua 模块在服务端,从这个目录直接读。别的(技能、人设、模型档案、声线、MCP 工具)在主人的客户端起来时同步进他电脑上的库
-     * ({@code config/numen/client/library/}),此后读的只有那个目录:主人改过的不会被你下一版覆盖(新版写在旁边的 {@code .new} 并提示),
-     * 主人删掉的不会被放回,你的模组卸载了没改过的跟着删。目标模组只在客户端的联动({@code NumenPlugins.registerForClientMod}),
-     * 主人的客户端没装那个模组,你带的内容就不同步进他的库。技能同步进库之后,挂在哪只同伴身上由主人定(新同伴挂着库里的全部)。
+     * <p>Lua 模块在服务端,从这个目录直接读。别的也一直留在你的 jar 里、由主人的客户端直接读:换了版本就是新的,卸了你的模组就没了。
+     * 目标模组只在客户端的联动({@code NumenPlugins.registerForClientMod}),主人的客户端没装那个模组,你带的内容就不算数。
+     *
+     * <p>条目的全名是 {@code 你的插件 id:名字},她叫你的技能、主人打命令都用它(如 {@code tlm:maid-keeping}),所以起名只管说清是什么,
+     * 不必带上你自己的名字,也不会和主人的、别的插件的撞;技能的名字是 {@code SKILL.md} 的 {@code name:}。主人改不了你带的这一份,
+     * 想改就复制成他自己的。技能的 {@code name:} 与 {@code description:} 缺一样、或你自己带的两个同名,就不加载;没加载的在主人的技能页里
+     * 写着原因,不影响游戏启动和你的插件登记。技能挂在哪只同伴身上由主人定(新同伴挂着库里的全部)。
+     * 技能的正文里提到另一个技能,写它的全名。
      *
      * <p>模块的说明、写法与登记那一刻拦什么:模块返回一张函数表({@code local M = {} … function M.harvest(field) … end … return M}),
      * 她的程序以模块名直接用({@code mymod.harvest("wheat")},第一次用到才装);名字空间的模块给名字空间那张表加函数,库的模块给那个库加函数。登记那一刻只拦
@@ -169,9 +174,8 @@ public interface NumenApi {
      * <b>在 {@code NumenPlugins.register} 的块里直接调</b>,别放进 {@link #onClient}。
      *
      * @param root 你 jar 里的 {@code numen/} 目录
-     * @throws IllegalArgumentException 同一个文件另一个来源也带了、模块名不合规矩或撞名、模块正文读不通
+     * @throws IllegalArgumentException 模块名不合规矩或撞名、模块正文读不通
      */
-    // TODO 技能改从 Numen 官网下载时,再定插件 jar 里还带不带技能(skills/)
     void bundleContent(Path root);
 
     /**

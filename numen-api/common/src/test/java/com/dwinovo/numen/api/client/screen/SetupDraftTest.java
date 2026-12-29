@@ -48,38 +48,38 @@ class SetupDraftTest {
         assertTrue(draft.changed(Item.MODE));
         draft.set(Item.MODE, false);
         assertFalse(draft.changed(Item.MODE), "选回默认那一项就是没改");
-        draft.set(Item.PERSONA, id("my:小焰"));
+        draft.set(Item.PERSONA, id("小焰"));
         draft.set(Item.PERSONA, null);
         assertEquals(List.of(), draft.changes());
     }
 
     @Test
     void resetGoesBackToTheBaseline() {
-        SetupDraft draft = SetupDraft.current(id("my:小焰"), id("server:deepseek"), null, true);
-        draft.set(Item.PROVIDER, id("my:local"));
-        draft.set(Item.VOICE, id("my:alex"));
+        SetupDraft draft = SetupDraft.current(id("小焰"), id("deepseek"), null, true);
+        draft.set(Item.PROVIDER, id("local"));
+        draft.set(Item.VOICE, id("alex"));
         assertEquals(List.of(Item.PROVIDER, Item.VOICE), draft.changes());
         draft.reset(Item.PROVIDER);
-        assertEquals(id("server:deepseek"), draft.value(Item.PROVIDER));
+        assertEquals(id("deepseek"), draft.value(Item.PROVIDER));
         assertEquals(List.of(Item.VOICE), draft.changes());
     }
 
     @Test
     void pickingTheBoundEntryAgainIsNoChange() {
-        SetupDraft draft = SetupDraft.current(null, id("server:deepseek"), id("my:alex"), false);
+        SetupDraft draft = SetupDraft.current(null, id("deepseek"), id("alex"), false);
 
-        draft.set(Item.VOICE, id("my:alex"));
+        draft.set(Item.VOICE, id("alex"));
         assertEquals(List.of(), draft.changes(), "同一个 id 再选一次是没改");
     }
 
     @Test
     void theSummonRequestCarriesOnlyWhatTheServerDoes() {
         SetupDraft draft = SetupDraft.summonDefaults();
-        draft.set(Item.PROVIDER, id("server:deepseek"));
+        draft.set(Item.PROVIDER, id("deepseek"));
         draft.set(Item.MODE, true);
         draft.set(Item.SKIN, pick(SkinChoices.Where.MINE, "blue"));
         SummonSetup setup = draft.summonSetup();
-        assertEquals(Map.of(Slot.PROVIDER, "server:deepseek"), draft.bindings());
+        assertEquals(Map.of(Slot.PROVIDER, "deepseek"), draft.bindings());
         assertEquals(Boolean.TRUE, setup.creative());
     }
 

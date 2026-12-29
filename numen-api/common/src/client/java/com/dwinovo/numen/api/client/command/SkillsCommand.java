@@ -52,7 +52,7 @@ final class SkillsCommand implements PopupCommand {
             for (ClientLibraries.Skill skill : skills()) {
                 String desc = skill.missing() ? I18n.get(Keys.LIBRARY_MISSING)
                         : skill.description() == null || skill.description().isBlank() ? "" : skill.description();
-                out.add(new SelectPanel.Row(skill.name(), desc,
+                out.add(new SelectPanel.Row(skill.skill(), desc,
                         her == null ? null : her.mounted(Mount.SKILLS).contains(skill.id())));
             }
             if (out.isEmpty()) {

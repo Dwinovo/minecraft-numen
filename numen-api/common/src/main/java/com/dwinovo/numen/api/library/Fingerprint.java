@@ -6,8 +6,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * 一份内容的指纹:SHA-256 的前 12 位十六进制。"这份文件被动过没有"问的都是它——jar 同步的清单({@link Shipped})、
- * 模块账本记的内置指纹。48 位对一个库里的几百份内容,偶然撞上的概率可以忽略,所以不另造更长的。
+ * 一份内容的指纹:SHA-256 的前 12 位十六进制。"这份内容变了没有"问的都是它(座位目录的版本号、旧库布局里"这份文件被动过没有")。
+ * 48 位对几百份内容,偶然撞上的概率可以忽略,所以不另造更长的。
  */
 public final class Fingerprint {
 

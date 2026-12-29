@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.part.Scroller;
 import com.dwinovo.numen.api.data.ModLanguageData;
@@ -25,7 +26,7 @@ import java.util.UUID;
 /**
  * 权限分区——主人管自己名下每只同伴的权限设置,照原型:顶上一排同伴的格子选"在看谁的",行尾是三个预设(只看、全放行、恢复出厂);
  * 下面一组八行,每种动作一个档位(分段钮,三格各有各的状态色,点哪个设哪个);再下面是她每种动作"不用问"的名单
- * ({@link LibraryListPanel}:按动作分节,右键能删)。
+ * ({@link LibraryListPanel}:按动作分节,行尾一枚删除钮)。
  * 读的是服务端的那一份({@link ClientLibraries#permission}),写的都是请求,
  * 办不办由服务端判。
  */
@@ -58,10 +59,10 @@ final class PermissionSection extends SectionPage {
         super(host);
         listed = new LibraryListPanel<ClientLibraries.PermissionListed>(
                 this::listedForHer,
-                r -> new LibraryListPanel.Row(r.entry(), null, false, null),
-                r -> I18n.get(ModLanguageData.Keys.PERMISSION_DELETE_CONFIRM, r.entry()),
-                r -> ClientLibraries.deleteListed(r.companion(), r.verb(), r.entry()),
-                null)
+                r -> r.verb() + " " + r.entry(),   // 名单一次只看一只同伴的,同一种动作里条目不重
+                r -> new LibraryListPanel.Row(r.entry(), null, false, null))
+                .withRowAction(Sprites.DELETE, r -> host.confirm(I18n.get(ModLanguageData.Keys.PERMISSION_DELETE_CONFIRM, r.entry()),
+                        I18n.get("numen.dismiss.delete"), () -> ClientLibraries.deleteListed(r.companion(), r.verb(), r.entry())))
                 .withSections(ClientLibraries.PermissionListed::verb, PermissionSection::sections)
                 .following(Libraries.PERMISSION);
     }
@@ -151,7 +152,7 @@ final class PermissionSection extends SectionPage {
             int[] rect = {gx, listTop, gw, bodyBottom() - listTop};
             if (!Arrays.equals(rect, listRect)) {
                 listRect = rect;
-                listed.build(rect[0], rect[1], rect[2], rect[3], x, y, w, h);
+                listed.build(rect[0], rect[1], rect[2], rect[3]);
             }
             listed.render(f.surface(), c, mouseX, mouseY, clock());
         }
@@ -230,9 +231,5 @@ final class PermissionSection extends SectionPage {
 
     @Override public boolean mouseScrolled(double mx, double my, double amount) {
         return listShown() && my >= listRect[1] && listed.mouseScrolled(mx, my, amount);
-    }
-
-    @Override public boolean keyPressed(int keyCode, int modifiers) {
-        return listShown() && listed.keyPressed(keyCode, modifiers);
     }
 }

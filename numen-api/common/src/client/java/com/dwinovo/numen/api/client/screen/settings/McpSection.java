@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.EntryWords;
 import com.dwinovo.numen.api.client.agent.McpAuthPrompt;
 import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
@@ -21,13 +22,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 工具扩展:接进来的 MCP 服务器(我们当客户端,给同伴的大脑加外部工具)。行首的点是连接状态,行尾开关是"连不连";
+ * 工具扩展:接进来的 MCP 服务器(我们当客户端,给同伴的大脑加外部工具)。行首的点是连接状态,行尾开关是"连不连"(写在条目里,插件带来的没有);
  * 悬停一行说全:地址、错误、带来的工具。页上还有一个"粘贴授权地址"(浏览器里授权完,把回调网址贴回来)。
  */
-final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
+final class McpSection extends EntrySection<ClientLibraries.McpClientRow> {
 
     McpSection(Host host) {
-        super(host);
+        super(host, LibraryDesk.MCP_CLIENT, ClientLibraries::mcpClients, ClientLibraries.McpClientRow::base, "numen.mcp.delete_confirm");
     }
 
     @Override
@@ -42,14 +43,9 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
 
     @Override
     protected LibraryListPanel<ClientLibraries.McpClientRow> makeList() {
-        return new LibraryListPanel<ClientLibraries.McpClientRow>(
-                ClientLibraries::mcpClients,
-                h -> new LibraryListPanel.Row(h.name(), meta(h.base(), status(h)), h.status() == McpConnections.Status.FAILED, null),
-                h -> Component.translatable("numen.mcp.delete_confirm", h.name()).getString(),
-                h -> ClientCompanions.library().delete(LibraryDesk.MCP_CLIENT, h.id()),
-                this::edit)
-                .withList("numen.mcp.add", "numen.mcp.empty", () -> open(null, new McpFormPanel.Draft()))
-                .withMenu(h -> updateMenu(LibraryDesk.MCP_CLIENT, h.base()))
+        return listOf(h -> new LibraryListPanel.Row(h.name(), EntryWords.meta(h.base(), status(h)), h.status() == McpConnections.Status.FAILED, null,
+                        h.base().own()))
+                .withList("numen.mcp.add", "numen.mcp.empty", () -> form(null, new McpFormPanel.Draft()))
                 .withTitleAction(I18n.get("numen.mcp.paste_auth"), this::openPasteAuth)
                 .withRowIcon(8, (surface, h, ix, iy, size) ->
                         surface.roundRect(ix + 1, iy + 1, 6, 6, 3f, dot(h), 0, 0f))
@@ -64,8 +60,12 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
                             if (!on) {
                                 McpAuthPrompt.expect(h.name());
                             }
-                        })
-                .following(LibraryDesk.MCP_CLIENT);
+                        });
+    }
+
+    @Override
+    protected String about(ClientLibraries.McpClientRow h) {
+        return h.spec().url();
     }
 
     private static int dot(ClientLibraries.McpClientRow h) {
@@ -106,23 +106,24 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
     // ---- 表单 ----
 
     /** 把这台的配置填进表单再打开:存下去是改这一条。 */
-    private void edit(ClientLibraries.McpClientRow row) {
+    @Override
+    protected void edit(ClientLibraries.McpClientRow row) {
         var spec = row.spec();
         var d = new McpFormPanel.Draft();
         d.name = spec.name();
         d.service = spec.service();
         d.url = spec.url();
         d.headers = joinHeaders(spec.headers());
-        open(row.id(), d);
+        form(row.base(), d);
     }
 
-    /** 推进表单页:{@code editId} 为 {@code null} 是新建。 */
-    private void open(String editId, McpFormPanel.Draft draft) {
+    /** 推进表单页:{@code editing} 为 {@code null} 是新建。 */
+    private void form(ClientLibraries.Base editing, McpFormPanel.Draft draft) {
         McpFormPanel form = new McpFormPanel(d -> {
-            save(editId, d);
+            save(editing, d);
             host.pop();
-        }, host::pop);
-        host.push(new FormPage(host, title(), editId == null ? I18n.get("numen.mcp.add") : draft.name,
+        }, host::pop, deletion(editing));
+        host.push(new FormPage(host, title(), editing == null ? I18n.get("numen.mcp.add") : editing.name(),
                 new FormPage.Form() {
                     @Override public void build(int x, int y, int w, int h, UiRoot.Viewport window) {
                         form.open(draft);
@@ -156,23 +157,23 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
                 }));
     }
 
-    private static void save(String editId, McpFormPanel.Draft d) {
+    private static void save(ClientLibraries.Base editing, McpFormPanel.Draft d) {
         String name = d.name.trim();
         String url = d.url.trim();
         String service = d.service.trim();
         // 改的时候保留这台原来的"连不连"与手写在文件里的客户端 ID:改一下配置不该顺手翻开关、丢设置
         boolean connect = true;
         String clientId = "";
-        if (editId != null) {
-            var original = ClientLibraries.mcpClients().stream().filter(h -> h.id().equals(editId)).findFirst();
+        if (editing != null) {
+            var original = ClientLibraries.mcpClients().stream().filter(h -> h.id().equals(editing.id())).findFirst();
             connect = original.map(ClientLibraries.McpClientRow::connect).orElse(true);
             clientId = original.map(h -> h.spec().clientId()).orElse("");
         }
         McpServerSpec spec = new McpServerSpec(name, url, parseHeaders(d.headers), service, clientId, connect, 20, 120);
         JsonObject body = spec.toJson();
         // 改的是已有的那一条:id 不变,名字随正文存进去
-        if (editId != null) {
-            body.addProperty("id", editId);
+        if (editing != null) {
+            body.addProperty("id", editing.id());
         }
         ClientCompanions.library().put(LibraryDesk.MCP_CLIENT, body);
         McpAuthPrompt.expect(name);

@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 模型档案库:一份档案一个 JSON 文件,内置在服务器目录、我的在玩家目录;档案的每个字段落盘再读回来,<b>档案里没有 key</b>,
+ * 模型档案库:一份档案一个 JSON 文件,主人自己的在他的库目录里;档案的每个字段落盘再读回来,<b>档案里没有 key</b>,
  * 请求用的 key 按厂家从钥匙串里找(先他的、再服主的)。
  */
 class ProviderLibraryTest {
@@ -40,8 +40,7 @@ class ProviderLibraryTest {
         Io io = Io.direct(e -> {
             throw e;
         });
-        hub = LibraryHub.local(new Home(dir.resolve("client"), io), com.dwinovo.numen.api.library.Switches.inMemory(),
-                java.util.List.of(), java.util.Set.of());
+        hub = LibraryHub.local(new Home(dir.resolve("client"), io), com.dwinovo.numen.api.library.Switches.inMemory(), source -> false);
         keys = new Keychain(new Home(dir.resolve("client").resolve("keys"), io));
         return new ProviderLibrary(hub.library(ProviderLibrary.KIND), new Keys(keys),
                 new ModelCatalog(() -> ""));
@@ -55,7 +54,7 @@ class ProviderLibraryTest {
                 true);
         ProviderLibrary.Entry e = fresh().create("我的 DeepSeek", profile);
 
-        assertEquals("my:我的 DeepSeek", e.id());
+        assertEquals("我的 DeepSeek", e.id());
         ProviderLibrary.Entry back = fresh().get(e.id());
         assertEquals("我的 DeepSeek", back.name());
         assertEquals(profile.provider(), back.profile().provider());
@@ -72,18 +71,18 @@ class ProviderLibraryTest {
         assertEquals(30_000, back.profile().reserveTokens());
         assertEquals(5_000, back.profile().keepRecentTokens());
         assertTrue(back.profile().reasoning(), "声明了会思考也是档案的一项");
-        Path file = dir.resolve("client").resolve("provider").resolve("my")
+        Path file = dir.resolve("client").resolve("provider")
                 .resolve("我的 DeepSeek.json");
         assertFalse(Files.readString(file).contains("sk-1"), "磁盘上的档案文件里没有 key");
     }
 
     @Test
     void anOldStyleEntryFileReadsWithTheNewFieldsUnset() throws IOException {
-        Path file = dir.resolve("client").resolve("provider").resolve("server").resolve("旧档案.json");
+        Path file = dir.resolve("client").resolve("provider").resolve("旧档案.json");
         Files.createDirectories(file.getParent());
         Files.writeString(file, """
                 {"provider":"deepseek","model":"deepseek-chat","reasoning_effort":"off","ctx":64000}""");
-        ConnectionProfile p = fresh().get("server:旧档案").profile();
+        ConnectionProfile p = fresh().get("旧档案").profile();
         assertEquals("deepseek", p.provider());
         assertEquals(64_000, p.ctx());
         assertNull(p.protocol());
@@ -116,8 +115,8 @@ class ProviderLibraryTest {
         ProviderLibrary.Entry first = library.create("档案", profile);
         ProviderLibrary.Entry second = library.create("档案", profile);
 
-        assertEquals("my:档案", first.id());
-        assertEquals("my:档案_2", second.id());
+        assertEquals("档案", first.id());
+        assertEquals("档案_2", second.id());
         library.remove(first.id());
         assertNull(library.get(first.id()));
         assertEquals(1, library.list().size());
@@ -125,29 +124,29 @@ class ProviderLibraryTest {
 
     @Test
     void aFileThatCannotBeReadIsSkippedAndTheOthersStay() throws IOException {
-        Path bad = dir.resolve("client").resolve("provider").resolve("server").resolve("坏的.json");
+        Path bad = dir.resolve("client").resolve("provider").resolve("坏的.json");
         Files.createDirectories(bad.getParent());
         Files.writeString(bad, "{not json");
         Files.writeString(bad.resolveSibling("好的.json"), "{\"provider\":\"openai\"}");
 
         ProviderLibrary library = fresh();
 
-        assertNull(library.get("server:坏的"));
-        assertEquals("openai", library.get("server:好的").profile().provider());
+        assertNull(library.get("坏的"));
+        assertEquals("openai", library.get("好的").profile().provider());
         assertEquals(1, library.list().size());
     }
 
     @Test
-    void aSwitchedOffBuiltinProfileIsNotOfferedButStillThere() throws IOException {
-        Path file = dir.resolve("client").resolve("provider").resolve("server").resolve("推荐.json");
+    void aSwitchedOffProfileIsNotOfferedButStillThere() throws IOException {
+        Path file = dir.resolve("client").resolve("provider").resolve("推荐.json");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"provider\":\"openai\"}");
         ProviderLibrary library = fresh();
 
-        hub.library(ProviderLibrary.KIND).setEnabled(new EntryId("server", "推荐"), false);
+        hub.library(ProviderLibrary.KIND).setEnabled(EntryId.own("推荐"), false);
 
-        assertNull(library.get("server:推荐"));
+        assertNull(library.get("推荐"));
         assertTrue(library.list().isEmpty());
-        assertTrue(Files.exists(file), "服务器上的内置文件不动");
+        assertTrue(Files.exists(file), "关掉不删文件");
     }
 }

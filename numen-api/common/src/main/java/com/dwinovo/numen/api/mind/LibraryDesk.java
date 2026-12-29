@@ -14,8 +14,7 @@ import com.dwinovo.numen.api.library.EntryName;
 import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
-import com.dwinovo.numen.api.library.Shelf;
-import com.dwinovo.numen.api.library.Shipped;
+import com.dwinovo.numen.api.library.NotLoaded;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
 import com.dwinovo.numen.api.mcp.server.McpMode;
 import com.dwinovo.numen.api.persona.PersonaLibrary;
@@ -37,7 +36,7 @@ import java.util.UUID;
 /**
  * 主人客户端上她的大脑的配置的读写:人设、模型档案、声线、技能、钥匙串、札记、定时、偏好、接进来的 MCP 服务器。界面一问一答,答复是整表
  * (JSON 数组)——表和请求的样子是界面({@code ClientLibraries})认的那一套,编解码只在这一处与那一处。这些东西都在这台电脑上,
- * 不经服务器:库是 {@link Library}(随模组带来的默认内容与自己写的在同一个货架里),key 在钥匙串里。
+ * 不经服务器:库是 {@link Library}(插件 jar 里自带的加主人自己的),key 在钥匙串里。
  *
  * <p>线程:大脑的线程(客户端主线程)。
  */
@@ -71,17 +70,14 @@ public final class LibraryDesk {
     /** MCP 服务器专有:条目的"连不连"。 */
     public static final String CONNECT = "connect";
     public static final String DISCONNECT = "disconnect";
-    /** 内容库专有:jar 带来了新版而他改过自带内容时,采用新版(换掉他的)或不采用(这一版不再提示)。 */
-    public static final String ACCEPT = "accept";
-    public static final String DISMISS = "dismiss";
-    /** 内容库专有:改过的自带条目丢掉改动,取回 jar 里的默认。 */
-    public static final String RESTORE = "restore";
+    /** 内容库专有:把一条自带的复制成主人自己的,答复像新建那样带着 {@link #CREATED}。 */
+    public static final String COPY = "copy";
     /** MCP 服务器专有:交回授权回调网址。 */
     public static final String AUTH = "auth";
     /** 连通性检测专有:试连一份草稿。 */
     public static final String RUN = "run";
 
-    /** 新建成功的答复里附的一行 {@code {"created": 新条目的 id}};改已有条目的答复不带。 */
+    /** 新建、复制成功的答复里附的一行 {@code {"created": 新条目的 id}};改已有条目的答复不带。 */
     public static final String CREATED = "created";
 
     /**
@@ -115,9 +111,6 @@ public final class LibraryDesk {
 
         /** 她们的大脑,按同伴。 */
         List<LoopHost> brains();
-
-        /** 随模组同步的清单。 */
-        Shipped.Manifest manifest();
 
         /** 主人的钥匙串。 */
         Keychain keys();
@@ -173,11 +166,20 @@ public final class LibraryDesk {
         if (done.extra() != null) {
             entries.add(done.extra());
         }
-        return new Result(entries.toString(), done.problem(), null);
+        String table = entries.toString();
+        return new Result(table, done.problem(), done.after() == null ? null
+                : done.after().thenApply(written -> new Result(table, done.problem())));
     }
 
-    /** 一次操作的结局:办不成的原因,以及要随答复附在整表后面带给这位玩家的一行(提醒、规则错在哪)。 */
-    private record Done(String problem, JsonObject extra) {
+    /**
+     * 一次操作的结局:办不成的原因,要随答复附在整表后面带给这位玩家的一行(提醒、规则错在哪),以及答复要等到什么落定之后才给
+     * (复制出来的目录写到盘上了,界面才好打开它)。
+     */
+    private record Done(String problem, JsonObject extra, java.util.concurrent.CompletableFuture<?> after) {
+
+        Done(String problem, JsonObject extra) {
+            this(problem, extra, null);
+        }
 
         static Done ok() {
             return new Done(null, null);
@@ -223,11 +225,15 @@ public final class LibraryDesk {
             case PERSONA -> rows(sources.library(PersonaLibrary.KIND), out, (entry, row) ->
                     row.addProperty("text", FrontMatter.parse(entry.text()).content().strip()));
             case PROVIDER -> providerRows(out);
-            case SKILL -> rows(sources.library(SkillRegistry.KIND), out, (entry, row) -> {
-                SkillInfo info = SkillRegistry.read(entry);
-                row.addProperty("skill", info == null ? entry.id().name() : info.name());
-                row.addProperty("description", info == null || info.description() == null ? "" : info.description());
-            });
+            case SKILL -> {
+                Library skills = sources.library(SkillRegistry.KIND);
+                rows(skills, out, (entry, row) -> {
+                    SkillInfo info = SkillRegistry.read(entry);
+                    row.addProperty("skill", info.name());
+                    row.addProperty("description", info.description());
+                });
+                notLoadedRows(skills, out);
+            }
             case VOICE -> rows(sources.library(VoiceProfile.KIND), out, (entry, row) -> {
                 try {
                     VoiceProfile.read(entry.text()).toJson().entrySet().forEach(e -> row.add(e.getKey(), e.getValue()));
@@ -382,15 +388,34 @@ public final class LibraryDesk {
             JsonObject row = new JsonObject();
             row.addProperty("id", entry.id().toString());
             row.addProperty("name", entry.name());
-            row.addProperty("namespace", entry.id().namespace());
-            row.addProperty("shipped", entry.provenance().shipped());
+            if (!entry.id().isOwn()) {
+                row.addProperty("source", entry.id().source());
+            }
             if (!Mount.chosenPerCompanion(library.kind())) {
                 row.addProperty("enabled", entry.enabled());
             }
-            row.addProperty("modified", entry.provenance().modified());
-            row.addProperty("update", entry.provenance().updateAvailable());
-            row.addProperty("gone", entry.provenance().sourceGone());
             extra.accept(entry, row);
+            out.add(row);
+        }
+    }
+
+    /**
+     * 没加载的各一行,带原因与它在哪({@link NotLoaded})。主人自己的那几行 {@code id} 就是它的文件名,删得掉;插件带来的 {@code id} 里带着
+     * {@code /},不是条目的 id,只用来认行。
+     */
+    private static void notLoadedRows(Library library, JsonArray out) {
+        for (NotLoaded missed : library.notLoaded()) {
+            JsonObject row = new JsonObject();
+            row.addProperty("id", missed.source() == null ? missed.name() : missed.source() + "/" + missed.name());
+            row.addProperty("name", missed.name());
+            if (missed.source() != null) {
+                row.addProperty("source", missed.source());
+            }
+            row.addProperty("notLoaded", missed.reason().name());
+            if (missed.winner() != null) {
+                row.addProperty("winner", missed.winner());
+            }
+            row.addProperty("path", missed.path());
             out.add(row);
         }
     }
@@ -410,7 +435,7 @@ public final class LibraryDesk {
 
     /**
      * 内容库的操作。开关记在他自己的偏好里(按同伴挂的那几种库没有开关)。存一条:带 {@code id} 的是改那一条(id 不变,名字是内容里的一项,见 {@link EntryName}),
-     * 不带的是新建,id 由名字清洗而来、在"我的"下面取一个还没有的。
+     * 不带的是新建,id 由名字清洗而来、取一个他还没用过的。自带的改不了、删不了({@link Library#READ_ONLY})。
      *
      * @param content 请求的正文变成文件的正文;这种库不能经协议存就是 {@code null}
      */
@@ -433,40 +458,19 @@ public final class LibraryDesk {
                 }
                 library.setEnabled(id, ENABLE.equals(op));
                 return Done.ok();
-            case ACCEPT:
-            case DISMISS:
-                if (id == null || library.shelf().get(id) == null) {
-                    return Done.problem("no such entry");
-                }
-                if (ACCEPT.equals(op)) {
-                    sources.manifest().accept(kind, id);
-                } else {
-                    sources.manifest().dismiss(kind, id);
-                }
-                library.reload();   // 清单换了磁盘上的文件,内存里的表跟上
-                return Done.ok();
-            case RESTORE:
-                if (id == null || library.shelf().get(id) == null) {
-                    return Done.problem("no such entry");
-                }
-                if (!sources.manifest().restore(kind, id)) {
-                    return Done.problem("that entry has no default to go back to");
-                }
-                library.reload();   // 清单换了磁盘上的文件,内存里的表跟上
-                return Done.ok();
+            case COPY: {
+                String refused = id == null ? "no such entry" : library.copy(id);
+                return refused == null ? new Done(null, created(EntryId.own(id.name())), library.shelf().settled())
+                        : Done.problem(refused);
+            }
             case PUT:
             case DELETE:
                 break;
             default:
                 return Done.problem("unknown operation");
         }
-        Shelf shelf = library.shelf();
         if (DELETE.equals(op)) {
-            if (id == null || shelf.get(id) == null) {
-                return Done.problem("no such entry");
-            }
-            shelf.delete(id);
-            return Done.ok();
+            return Done.of(id == null ? "no such entry" : library.delete(id));
         }
         if (content == null) {
             return Done.problem("unknown operation");
@@ -482,18 +486,26 @@ public final class LibraryDesk {
             return Done.problem(unreadable.getMessage());
         }
         if (id != null) {
-            if (shelf.get(id) == null) {
+            Library.Entry now = library.findAny(id);
+            if (now == null) {
                 return Done.problem("no such entry");
             }
-            shelf.write(id, EntryName.with(kind, id, shelf.get(id).text(), text, name));
+            if (!id.isOwn()) {
+                return Done.problem(Library.READ_ONLY);
+            }
+            library.write(id, EntryName.with(kind, id, now.text(), text, name));
             return Done.ok();
         }
-        EntryId target = shelf.unique(EntryId.MINE, EntryId.clean(name, kind.dir()));
-        shelf.write(target, EntryName.with(kind, target, null, text, name));
-        // 新建的:id 由服务端按名字起,客户端要凭它把新条目绑给当前同伴,所以随答复明说
+        EntryId target = library.unique(EntryId.clean(name, kind.dir()));
+        library.write(target, EntryName.with(kind, target, null, text, name));
+        return new Done(null, created(target));
+    }
+
+    /** 新添了一条:id 是这里起的,界面要凭它绑给当前同伴、打开它,所以随答复明说。 */
+    private static JsonObject created(EntryId id) {
         JsonObject created = new JsonObject();
-        created.addProperty(CREATED, target.toString());
-        return new Done(null, created);
+        created.addProperty(CREATED, id.toString());
+        return created;
     }
 
     // ---- 皮肤:文件夹里的 png,用时才签 ----
@@ -650,13 +662,16 @@ public final class LibraryDesk {
         if (entry == null) {
             return Done.problem("no such entry");
         }
+        if (!id.isOwn()) {
+            return Done.problem(Library.READ_ONLY);   // "连不连"写在条目里
+        }
         McpServerSpec spec;
         try {
             spec = McpServerSpec.read(id.name(), entry.text());
         } catch (RuntimeException unreadable) {
             return Done.problem("unreadable MCP server");
         }
-        library.shelf().write(id, EntryName.with(McpClientConfig.KIND, id, entry.text(), spec.withEnabled(on).write(), entry.name()));
+        library.write(id, EntryName.with(McpClientConfig.KIND, id, entry.text(), spec.withEnabled(on).write(), entry.name()));
         return Done.ok();
     }
 

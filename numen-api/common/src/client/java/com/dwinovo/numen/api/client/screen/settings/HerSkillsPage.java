@@ -13,6 +13,7 @@ import com.dwinovo.numen.api.mind.Mount;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -50,7 +51,8 @@ final class HerSkillsPage extends SettingsPage {
         List<ClientLibraries.Skill> all = ClientLibraries.skills(view.mounted(Mount.SKILLS));
         List<ClientLibraries.Skill> library = all.stream().filter(sk -> !sk.missing()).toList();
         for (SkillSources.Source src : SkillSources.of(library)) {
-            List<ClientLibraries.Skill> mine = library.stream().filter(sk -> sk.id().namespace().equals(src.namespace())).toList();
+            List<ClientLibraries.Skill> mine = library.stream()
+                    .filter(sk -> Objects.equals(sk.base().source(), src.source())).toList();
             long on = mine.stream().filter(sk -> SkillSources.carries(her, sk.id())).count();
             String count = I18n.get(ModLanguageData.Keys.SKILL_COUNT, on, mine.size());
             f.text(count, gx + gw - 1 - f.surface().textWidth(count), cy + PageKit.GROUP_TITLE_TOP, f.pal().text3());
@@ -59,7 +61,7 @@ final class HerSkillsPage extends SettingsPage {
             for (int i = 0; i < mine.size(); i++) {
                 ClientLibraries.Skill sk = mine.get(i);
                 boolean carried = SkillSources.carries(her, sk.id());
-                cy += PageKit.toggleRow(f, "her:" + sk.base().id(), gx, cy, gw, 0, sk.name(), null, carried, RowPlace.of(i, mine.size()),
+                cy += PageKit.toggleRow(f, "her:" + sk.base().id(), gx, cy, gw, 0, sk.base().name(), null, carried, RowPlace.of(i, mine.size()),
                         LibrarySection.nb(sk.description()) ? sk.description() : null,
                         () -> SkillSources.carry(her, sk.id(), !carried));
             }
@@ -72,7 +74,7 @@ final class HerSkillsPage extends SettingsPage {
             for (int i = 0; i < missing.size(); i++) {
                 ClientLibraries.Skill sk = missing.get(i);
                 int rowY = cy;
-                cy += PageKit.navRow(f, "her:gone:" + sk.base().id(), gx, cy, gw, null, sk.name(),
+                cy += PageKit.navRow(f, "her:gone:" + sk.base().id(), gx, cy, gw, null, sk.skill(),
                         I18n.get(ModLanguageData.Keys.LIBRARY_MISSING), null, false, RowPlace.of(i, missing.size()), null);
                 PageKit.smallButton(f, "her:drop:" + sk.base().id(), gx + gw - 7, rowY, cy - rowY,
                         I18n.get(ModLanguageData.Keys.SKILL_REMOVE), () -> SkillSources.carry(her, sk.id(), false));
