@@ -15,6 +15,8 @@ set -euo pipefail
 SITE="${SITE:-https://numenai.cn}"
 
 # 从标准输入读 JSON 发给官网,打印官网的回答。凭证几分钟就过期,传 jar 可能比它久,所以每次调用现取一张。
+# 官网前面的 CDN 从海外连回源站偶尔超时(522),请求没到官网,再问一次就好:curl 把它当临时错误重试,间隔 1、2、4、8、16 秒。
+# 不加 --retry-all-errors:官网明确拒绝的(403、409)重试没有用,要当场交给调用处。
 # 回答先落进文件:重试时 curl 会清掉文件重写,直接打印的话,失败那几次的回答会和最后一次的连在一起。
 call() {
   local token reply status=0
@@ -22,7 +24,7 @@ call() {
     "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$(jq -rn --arg site "$SITE" '$site | @uri')" | jq -er .value)" || return 1
   echo "::add-mask::$token" >&2
   reply="$(mktemp)"
-  curl -sS --fail-with-body --retry 3 -H "Authorization: Bearer $token" \
+  curl -sS --fail-with-body --retry 5 -H "Authorization: Bearer $token" \
     -H "Content-Type: application/json" --data-binary @- -o "$reply" "$SITE$1" || status=$?
   cat "$reply"; echo
   return "$status"
