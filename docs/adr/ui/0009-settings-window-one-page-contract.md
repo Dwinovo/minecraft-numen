@@ -1,6 +1,6 @@
 # 0009 设置是盖在页面上的窗口;页、页栈、层各只有一种;控件的形照原型只定一份
 
-- 状态:已接受,分步落地(进度见文末"实现说明")
+- 状态:已接受,分步落地(进度见文末"实现说明");右键菜单被 [0010](0010-settings-use-the-left-button-only.md) 修订
 - 日期:2026-11-30
 - 另见:[0006](0006-fresh-ui-from-the-demo.md)(原型是权威)、[0007](0007-parts-in-ui-pages-assemble.md)(它留到第二批的第 4 步在这里做)
 - 原型:`D:\01_Projects\numen-design\fresh-ui-2026-11-26\index.html` 第 37 版(11-30 用户预览后定)
