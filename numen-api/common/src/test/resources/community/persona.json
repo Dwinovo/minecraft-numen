@@ -1,0 +1,27 @@
+{
+  "resourceId": "00000000-0000-4000-8000-000000000004",
+  "kind": "persona",
+  "name": "river-guide",
+  "title": "河畔向导",
+  "summary": "熟悉河道的向导。",
+  "authorId": "00000000-0000-4000-8000-000000000003",
+  "authorUsername": "alice",
+  "authorDisplayName": "爱丽丝",
+  "latestVersionId": "00000000-0000-4000-8000-000000000005",
+  "version": "1.0.0",
+  "downloadCount": 12,
+  "likeCount": 4,
+  "updatedAt": "2026-12-30T02:00:00.000Z",
+  "webUrl": "https://numen.example/personas/alice/river-guide",
+  "delivery": "package",
+  "license": "CC-BY-4.0",
+  "notes": "首次发布。",
+  "links": [],
+  "download": {
+    "format": "markdown",
+    "url": "https://numen.example/api/v1/resources/00000000-0000-4000-8000-000000000004/versions/00000000-0000-4000-8000-000000000005/download",
+    "size": 37,
+    "sha256": "e14f0f2669a9e1ee0e50b7572e1ca9d1ec11e18df079bc7ba92d446ce3123bfc"
+  },
+  "fileName": "小溪.md"
+}

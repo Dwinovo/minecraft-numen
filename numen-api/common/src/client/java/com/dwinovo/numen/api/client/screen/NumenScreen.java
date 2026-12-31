@@ -1749,6 +1749,7 @@ public final class NumenScreen extends Screen {
 
     @Override
     public void removed() {
+        settings.hide();
         if (room == null && conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
         com.dwinovo.numen.api.client.ui.mc.McTextInput.mountVia(null, null);
         panelLayer.release();

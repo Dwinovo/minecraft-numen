@@ -63,6 +63,10 @@ public final class ChatCommands {
         }
     }
 
+    public static synchronized boolean builtIn(String name) {
+        return BUILTIN.containsKey(name.toLowerCase(Locale.ROOT));
+    }
+
     /** 登记一个命令来源(mod init 期调用)。 */
     public static synchronized void addSource(CommandSource source) {
         if (source != null) {

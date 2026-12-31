@@ -6,10 +6,8 @@ import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.agent.EntryWords;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
-import com.dwinovo.numen.api.client.hud.NumenHudToasts;
 import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.skin.FolderOpener;
-import com.dwinovo.numen.api.client.ui.NumenToasts;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.library.NotLoaded;
@@ -131,11 +129,7 @@ final class SkillsSection extends LibrarySection<ClientLibraries.Skill> {
     /** 打开主人自己的这个技能的文件夹;这台设备打不开文件夹的(手机)说它在哪。 */
     private static void openFolder(ClientLibraries.Skill own) {
         Path dir = ClientMachines.get().library(SkillRegistry.KIND).shelf().pathOf(own.id());
-        if (FolderOpener.available()) {
-            FolderOpener.open(dir);
-        } else {
-            NumenHudToasts.push(NumenToasts.Severity.INFO, I18n.get(ModLanguageData.Keys.LIBRARY_FOLDER_AT, dir));
-        }
+        FolderOpener.openOrShow(dir);
     }
 
     private static String reason(NotLoaded missed) {

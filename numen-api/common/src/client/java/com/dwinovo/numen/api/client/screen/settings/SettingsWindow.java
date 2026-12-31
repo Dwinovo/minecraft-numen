@@ -65,14 +65,18 @@ public final class SettingsWindow {
     /** 一个分区:标识、左边那一列里的图标、怎么建它的页(名字由页自己说)。 */
     private record Section(String id, String icon, Function<SettingsPage.Host, SectionPage> make) {}
 
+    private static final String PROVIDER = "provider";
+    static final String PERSONA = "persona";
     public static final String SKILLS = "skills";
     public static final String VOICE = "voice";
     public static final String PERMISSION = "permission";
 
     /** 左边那一列的三组:她们用的、能力、这台电脑。 */
     private static final List<List<Section>> GROUPS = List.of(
-            List.of(new Section("provider", "spark", ProviderSection::new),
-                    new Section("persona", "person", PersonaSection::new),
+            List.of(new Section("account", "account", AccountSection::new),
+                    new Section("community", "users", CommunitySection::new)),
+            List.of(new Section(PROVIDER, "spark", ProviderSection::new),
+                    new Section(PERSONA, "person", PersonaSection::new),
                     new Section(SKILLS, "book", SkillsSection::new),
                     new Section(VOICE, "wave", VoiceSection::new)),
             List.of(new Section(PERMISSION, "shield", PermissionSection::new),
@@ -98,7 +102,7 @@ public final class SettingsWindow {
     /** 建过的分区页(面板自己的状态——外接大脑的展开、语音输入填到一半的——跟着页留着)。 */
     private final Map<String, SectionPage> pages = new HashMap<>();
     /** 此刻在哪个分区;这次开着游戏期间记着上次停在哪。 */
-    private String current = GROUPS.get(0).get(0).id();
+    private String current = PROVIDER;
     private int generation;
 
     public SettingsWindow(Screen screen) {
@@ -114,6 +118,8 @@ public final class SettingsWindow {
         @Override public void tip(List<Component> lines, int x, int y) { screen.tip(lines, x, y); }
         @Override public void repaintPalette() { screen.repaintPalette(); }
         @Override public void confirm(String question, String action, Runnable run) { screen.confirm(question, action, run); }
+
+        @Override public void select(String id) { SettingsWindow.this.select(id); }
 
         @Override public void push(SettingsPage page) {
             stack.push(page);
@@ -196,6 +202,7 @@ public final class SettingsWindow {
     public void hide() {
         if (!open) return;
         open = false;
+        if (stack.top() != null) stack.top().hidden();
         box.hide();
         screen.rebuild();
     }

@@ -1,0 +1,39 @@
+{
+  "resourceId": "00000000-0000-4000-8000-000000000001",
+  "kind": "skill",
+  "name": "fishing",
+  "title": "河边钓鱼",
+  "summary": "帮同伴挑选钓鱼地点。",
+  "authorId": "00000000-0000-4000-8000-000000000003",
+  "authorUsername": "alice",
+  "authorDisplayName": "爱丽丝",
+  "latestVersionId": "00000000-0000-4000-8000-000000000002",
+  "version": "1.0.0",
+  "downloadCount": 12,
+  "likeCount": 4,
+  "updatedAt": "2026-12-30T02:00:00.000Z",
+  "webUrl": "https://numen.example/skills/alice/fishing",
+  "delivery": "package",
+  "license": "CC-BY-4.0",
+  "notes": "首次发布。",
+  "links": [],
+  "download": {
+    "format": "zip",
+    "url": "https://numen.example/api/v1/resources/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002/download",
+    "size": 439,
+    "sha256": "7341aabef37819315f3b223a753a26473e44bc59b8546f0e93853652fba9f1b0",
+    "archiveRoot": "fishing/",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 132,
+        "sha256": "d001f405cef017e65bb6764cdc33fc2eaf2e0b5b449f1b744689a925e977c788"
+      },
+      {
+        "path": "references/pond.md",
+        "size": 40,
+        "sha256": "b0dd904b43657e89fa42c53756d7dd830401d08c4ae42d4044c4101b5210df3a"
+      }
+    ]
+  }
+}

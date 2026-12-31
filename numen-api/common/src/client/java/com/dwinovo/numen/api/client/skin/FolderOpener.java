@@ -1,7 +1,11 @@
 package com.dwinovo.numen.api.client.skin;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.client.hud.NumenHudToasts;
+import com.dwinovo.numen.api.client.ui.NumenToasts;
+import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import net.minecraft.Util;
+import net.minecraft.client.resources.language.I18n;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,6 +24,12 @@ public final class FolderOpener {
     public static boolean available() {
         boolean needsOpener = Util.getPlatform() == Util.OS.LINUX || Util.getPlatform() == Util.OS.SOLARIS;
         return !needsOpener || onPath("xdg-open");
+    }
+
+    /** 玩家点了文件夹按钮。没有系统文件管理器入口时才显示位置。 */
+    public static void openOrShow(Path dir) {
+        if (available()) open(dir);
+        else NumenHudToasts.push(NumenToasts.Severity.INFO, I18n.get(Keys.LIBRARY_FOLDER_AT, dir));
     }
 
     /** 打开(文件夹还没有就先建出来)。 */

@@ -37,6 +37,9 @@ abstract class SettingsPage implements Page {
         /** 换了主题:屏幕把自己记着的颜色重读一遍。 */
         void repaintPalette();
 
+        /** 切换到另一个分区。 */
+        void select(String id);
+
         /** 右边推进一页(表单、详情)。 */
         void push(SettingsPage page);
 

@@ -1,0 +1,26 @@
+{
+  "resourceId": "00000000-0000-4000-8000-000000000006",
+  "kind": "plugin",
+  "name": "pond-tools",
+  "title": "池塘工具",
+  "summary": "提供钓鱼联动的插件。",
+  "authorId": "00000000-0000-4000-8000-000000000003",
+  "authorUsername": "alice",
+  "authorDisplayName": "爱丽丝",
+  "latestVersionId": "00000000-0000-4000-8000-000000000007",
+  "version": "1.0.0",
+  "downloadCount": 12,
+  "likeCount": 4,
+  "updatedAt": "2026-12-30T02:00:00.000Z",
+  "webUrl": "https://numen.example/plugins/alice/pond-tools",
+  "delivery": "link",
+  "license": "CC-BY-4.0",
+  "notes": "首次发布。",
+  "links": [
+    {
+      "platform": "github",
+      "url": "https://github.com/example/pond-tools"
+    }
+  ],
+  "download": null
+}

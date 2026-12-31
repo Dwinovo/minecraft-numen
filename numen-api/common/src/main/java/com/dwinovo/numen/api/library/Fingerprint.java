@@ -14,8 +14,13 @@ public final class Fingerprint {
     private Fingerprint() {}
 
     public static String of(byte[] bytes) {
+        return sha256(bytes).substring(0, 12);
+    }
+
+    /** 和发布方的交付清单核对用完整摘要。 */
+    public static String sha256(byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)).substring(0, 12);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
