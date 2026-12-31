@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
  * 身体已经跳离了它);放下后脚落在新方块上的高度不超过起跳能升的高度;头顶挡着的挖开、门就开关。在梯子、藤蔓上往上是
  * {@link Climb},不是垫柱。
  */
-final class Pillar implements Move {
+final class Pillar extends GroundMove {
 
     private static final List<Heading> HEADINGS = List.of(Heading.UP);
 
@@ -33,7 +33,7 @@ final class Pillar implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         if (!stance.grounded() || Strides.feetInFluid(view, from)) {
             return Premise.fail(from, Reason.WRONG_STANCE);
         }
@@ -76,7 +76,7 @@ final class Pillar implements Move {
      * (读四周的格),所以放不了的只在四周读全了的节点上断定;其余答"可能",代价至少是起跳上一格、起跳的罚分与放一块。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         if (!q.stance().grounded() || (q.own() & CellFlags.FLUID) != 0) {
             return Quick.REJECT;
         }

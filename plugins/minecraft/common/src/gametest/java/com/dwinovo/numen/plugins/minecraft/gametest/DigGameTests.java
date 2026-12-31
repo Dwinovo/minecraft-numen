@@ -3,12 +3,17 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.plugins.minecraft.nav.CompanionPorts;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -23,6 +28,27 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
  * ({@link GameTestKit#mine}):树冠上的原木与埋矿。
  */
 public class DigGameTests {
+
+    /** 走不动、附近有敌人,手边的活仍能照常报价、受理并完成。 */
+    @GameTest(template = "floor16", timeoutTicks = 160, batch = ON_FOOT)
+    public static void digs_in_reach_without_walking_speed_near_a_hostile(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos cell = new BlockPos(7, 2, 8);
+        level.setBlockAndUpdate(helper.absolutePos(cell), Blocks.DIRT.defaultBlockState());
+        NumenPlayer companion = spawnAt(helper, "gametest_slow_dig", new BlockPos(5, 2, 8), false);
+        var hostile = still(helper, EntityType.ZOMBIE, new BlockPos(13, 2, 8));
+        helper.assertTrue(!CompanionPorts.dangers(companion).current().isEmpty(), "the threat was not detected");
+        companion.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 6));
+        Mining mine = mine(companion, "{" + at(helper, cell) + "}", 1);
+        succeedWhen(helper, () -> {
+            helper.assertTrue(mine.done(), "dig has not finished");
+            helper.assertTrue(companion.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0, "the body can walk");
+            helper.assertTrue(mine.succeeded() && mine.dug() == 1, "dig failed: " + mine.outcome());
+            helper.assertTrue(level.getBlockState(helper.absolutePos(cell)).isAir(), "the target remains");
+            hostile.discard();
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
 
     /**
      * 树冠上的原木站在地上挖:两根金合欢原木悬在她脚上五格、六格,四周一圈树叶,她身上只有一把斧头,

@@ -10,7 +10,6 @@ import com.dwinovo.numen.plugins.minecraft.pathing.world.Bounds;
 import com.dwinovo.numen.api.entity.Faces;
 import com.dwinovo.numen.api.entity.Replaceable;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
-import com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Recall;
@@ -80,7 +79,7 @@ public final class CostModel {
     public static CostModel of(RouteSpec spec, BodySnapshot body, TerrainPolicy terrain, Materials materials,
                                Threats threats) {
         Block next = materials.next().orElse(null);
-        return new CostModel(spec, body, terrain, next, dangerCosts(threats.current(), body.stats()), new ToolChoice(body), null);
+        return new CostModel(spec, body, terrain, next, dangerCosts(threats.current()), new ToolChoice(body), null);
     }
 
     /** 同一具身体、同样的端口答复,换一份路线规格。 */
@@ -174,7 +173,7 @@ public final class CostModel {
 
     /** 水里走或游一格要几刻({@link Kinematics#wadeTicksPerBlock},按水下移动效率)。 */
     public double waterStep() {
-        return Kinematics.wadeTicksPerBlock(body.stats(), body.waterMovementEfficiency());
+        return body.waterStep();
     }
 
     /**
@@ -458,7 +457,7 @@ public final class CostModel {
             cost += extra(Use.PASS, cells[i]);
         }
         if (exposure != 0) {
-            cost += exposure * spec.exposurePenalty() * Kinematics.walkTicksPerBlock(body.stats());
+            cost += exposure * spec.exposurePenalty() * ActionCosts.WALK;
         }
         if (standing) {
             cost += extra(Use.STAND, support);
@@ -472,12 +471,11 @@ public final class CostModel {
     // ==================== 生物危险 ====================
 
     /** 每只生物危险半径里的每一格,身体进去一格加 {@link ActionCosts#DANGER_BLOCKS} 格平走的耗时。几只重叠就叠加。 */
-    static PositionCosts dangerCosts(List<Threat> threats, BodyStats body) {
+    private static PositionCosts dangerCosts(List<Threat> threats) {
         if (threats.isEmpty()) {
             return PositionCosts.EMPTY;
         }
         PositionCosts.Builder b = PositionCosts.builder();
-        double danger = ActionCosts.DANGER_BLOCKS * Kinematics.walkTicksPerBlock(body);
         for (Threat t : threats) {
             int r = Mth.ceil(t.radius());
             int cx = Mth.floor(t.x());
@@ -487,7 +485,7 @@ public final class CostModel {
                 for (int y = cy - r; y <= cy + r; y++) {
                     for (int z = cz - r; z <= cz + r; z++) {
                         if (t.covers(x, y, z)) {
-                            b.add(Use.PASS, BlockPos.asLong(x, y, z), danger);
+                            b.add(Use.PASS, BlockPos.asLong(x, y, z), ActionCosts.DANGER);
                         }
                     }
                 }

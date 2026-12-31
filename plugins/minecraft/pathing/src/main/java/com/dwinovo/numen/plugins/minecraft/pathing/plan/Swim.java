@@ -38,9 +38,17 @@ final class Swim implements Move {
 
 
     @Override
+    public boolean propelled(BodySnapshot body) {
+        return Double.isFinite(body.waterStep());
+    }
+
+    @Override
     public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         if (!Strides.inWater(view, from)) {
             return Premise.fail(from, Reason.WRONG_STANCE);
+        }
+        if (!propelled(model.body())) {
+            return Premise.fail(from, Reason.NO_WALK);
         }
         BodyStats body = model.body().stats();
         Draft draft = new Draft(model, view);
@@ -96,7 +104,7 @@ final class Swim implements Move {
      */
     @Override
     public int quick(Quick q, Heading heading) {
-        if ((q.own() & CellFlags.WET) == 0) {
+        if ((q.own() & CellFlags.WET) == 0 || !propelled(q.model().body())) {
             return Quick.REJECT;
         }
         int to = q.flagsAt(heading.dx(), heading.dy(), heading.dz());

@@ -6,8 +6,11 @@ import java.util.List;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
 import com.dwinovo.numen.api.entity.BodyAction;
 import com.dwinovo.numen.api.entity.Controls.Key;
+import com.dwinovo.numen.plugins.minecraft.pathing.plan.BodySnapshot;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.CostModel;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Maneuver;
+import com.dwinovo.numen.plugins.minecraft.pathing.plan.Moves;
+import com.dwinovo.numen.plugins.minecraft.pathing.plan.Reason;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Stance;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goal;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Origin;
@@ -247,7 +250,8 @@ public final class Driver implements Segment {
 
     private void drive() {
         ServerPlayer body = rig.entity;
-        BlockPos node = node();
+        BodySnapshot live = rig.snapshot();
+        BlockPos node = node(live.stats());
         if (trip.stalled()) {
             // 没有路,或路走完了还没到:等在飞的搜索,没有就从脚下搜
             hold();
@@ -319,6 +323,10 @@ public final class Driver implements Segment {
                             course.ahead(Continuation.TAIL - 1), diving, watchdog);
                 }
             }
+        }
+        if (!Moves.of(step.planned().kind()).propelled(live) && node != null) {
+            replan(Journal.Replan.MOBILITY, PathLog.step(step.planned()));
+            return;
         }
         Beat beat = step.tick();
         switch (beat) {
@@ -395,9 +403,8 @@ public final class Driver implements Segment {
     // ==================== 人在哪一步 ====================
 
     /** 身体此刻所在的节点(与搜索定起点同一条规则);悬在半空、卡在方块里为 null。 */
-    private BlockPos node() {
+    private BlockPos node(BodyStats stats) {
         ServerPlayer body = rig.entity;
-        BodyStats stats = rig.snapshot().stats();
         return Origin.of(rig.world(), stats, body.getX(), body.getY(), body.getZ(), Snapshots.flying(body)).orElse(null);
     }
 
@@ -624,6 +631,10 @@ public final class Driver implements Segment {
 
     /** 第 {@code m} 步走不通:{@link Trip#fail} 记账、扔掉路线,执行这边跟着从头。 */
     private void fail(Journal.Replan why, Maneuver m, Blockage blockage) {
+        if (blockage.reason() == Reason.NO_WALK) {
+            replan(Journal.Replan.MOBILITY, PathLog.blockage(blockage));
+            return;
+        }
         trip.fail(why, m, blockage);
         afterDiscard();
     }
@@ -678,9 +689,9 @@ public final class Driver implements Segment {
 
         @Override
         public Trip.Standing standing() {
-            BlockPos node = node();
-            Stance here = node == null ? null
-                    : Stance.at(rig.world(), rig.snapshot().stats(), node, Snapshots.flying(rig.entity));
+            BodyStats stats = rig.snapshot().stats();
+            BlockPos node = node(stats);
+            Stance here = node == null ? null : Stance.at(rig.world(), stats, node, Snapshots.flying(rig.entity));
             return here != null && settled(here.kind()) ? new Trip.Standing(node, here) : null;
         }
 

@@ -25,7 +25,7 @@ import net.minecraft.core.SectionPos;
  *       {@link Edit.Catch})。</li>
  * </ul>
  */
-final class Drop implements Move {
+final class Drop extends GroundMove {
 
     private final MoveKind kind;
 
@@ -49,7 +49,7 @@ final class Drop implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         if (!stance.grounded()) {
             return Premise.fail(from, Reason.WRONG_STANCE);
         }
@@ -155,7 +155,7 @@ final class Drop implements Move {
      * 要挖、要接的,与标志字说不清的格,答"可能":落点按标志字找(说不清时取最浅的那个),代价按同一个公式在最省的情形下算。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         if (!q.stance().grounded()) {
             return Quick.REJECT;
         }

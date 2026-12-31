@@ -29,6 +29,8 @@ public final class Journal {
         TIMEOUT("step timed out", true),
         /** 还没开始走下一步,上一步的冲劲把身体带出了路线。 */
         OFF_ROUTE("off route", false),
+        /** 身体暂时做不了这一步。重取快照,不把这条边记成走不通。 */
+        MOBILITY("movement capability changed", false),
         /** 路线走完、停稳了,到达判定说要重搜(世界在终点那里变了)。 */
         ARRIVAL("arrival not accepted", false),
         /** 接续段证明路线的终点是死路。 */

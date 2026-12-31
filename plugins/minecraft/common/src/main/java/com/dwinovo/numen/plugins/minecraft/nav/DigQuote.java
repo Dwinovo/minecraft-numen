@@ -14,8 +14,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 她挖一格:挖不挖得成、要付多少——与寻路给路上一格定价是同一个成本模型({@link CompanionPorts},此刻的身体、权限快照、
- * 垫路料、附近的生物),同一套挖掘规则。挑目标的活(挖矿)按它给每一格定价,不另算一份挖多久、许不许。
+ * 她挖一格:挖不挖得成、要付多少——与寻路给路上一格定价是同一个成本模型({@link CompanionPorts},此刻的身体与权限快照),
+ * 同一套挖掘规则。挑目标的活(挖矿)按它给每一格定价,不另算一份挖多久、许不许。
  *
  * <p>在世界所在的线程上取,读活世界;身体与权限变了就再取一份。
  */
@@ -31,7 +31,7 @@ public final class DigQuote {
 
     /** 按 {@code spec} 与她此刻的身体、端口给挖掘定价。 */
     public static DigQuote of(NumenPlayer player, RouteSpec spec) {
-        return new DigQuote(CompanionPorts.model(player, spec), new LiveWorld(player.serverLevel()));
+        return new DigQuote(CompanionPorts.digging(player, spec), new LiveWorld(player.serverLevel()));
     }
 
     /**

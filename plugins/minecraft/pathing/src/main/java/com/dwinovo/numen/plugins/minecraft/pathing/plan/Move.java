@@ -12,6 +12,11 @@ public interface Move {
 
     MoveKind kind();
 
+    /** 这一步需要的推进力是否还在。执行中也按新快照问,与检测地形阻塞分开。 */
+    default boolean propelled(BodySnapshot body) {
+        return true;
+    }
+
     /**
      * 这种走法能不能从以 {@code stance} 待着的节点出发:飞着的身体只用飞行的走法,别的走法一律从站着、攀着、浮着出发。搜索展开节点、
      * 找被拒的步子时先问它;飞行的走法覆写它。

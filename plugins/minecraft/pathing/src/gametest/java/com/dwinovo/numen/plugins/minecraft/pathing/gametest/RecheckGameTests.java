@@ -10,6 +10,7 @@ import com.dwinovo.numen.plugins.minecraft.pathing.drive.Journal;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Edit;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Maneuver;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.MoveKind;
+import com.dwinovo.numen.plugins.minecraft.pathing.plan.Reason;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Route;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
@@ -20,6 +21,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.block.Blocks;
@@ -45,6 +48,48 @@ public class RecheckGameTests {
     private static void corridor(Trial t) {
         t.fill(2, 0, 4, 21, 3, 6, Blocks.BEDROCK);
         t.fill(3, 1, 5, 20, 2, 5, Blocks.AIR);
+    }
+
+    /** 走进走廊后才失去步速。在重搜前恢复时,仍能通过原来那一步。 */
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 240)
+    public static void recovering_walking_speed_keeps_the_corridor_open(GameTestHelper helper) {
+        Trial t = new Trial(helper).floor();
+        corridor(t);
+        TestBody body = t.body(4, 1, 5);
+        t.go(body, Goals.at(t.at(19, 1, 5)), RouteSpec.defaults()).within(230)
+                .during(r -> {
+                    if (r.navigation.report().journal().replans(Journal.Replan.MOBILITY) > 0) {
+                        body.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                    } else if (body.getX() >= t.at(9, 1, 5).getX()) {
+                        body.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 260, 6));
+                    }
+                })
+                .arrives().then(r -> {
+                    if (r.report.journal().replans(Journal.Replan.MOBILITY) != 1) {
+                        throw new GameTestAssertException("expected one change in mobility: " + r.report.journal().replans());
+                    }
+                    Scenes.unaltered(r);
+                });
+    }
+
+    /** 路已开始走,途中失去移动能力。重新从身体出发时应如实报告身体的限制。 */
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 240)
+    public static void losing_walking_speed_on_the_way_ends_with_the_cause(GameTestHelper helper) {
+        Trial t = new Trial(helper).floor();
+        corridor(t);
+        TestBody body = t.body(4, 1, 5);
+        t.go(body, Goals.at(t.at(19, 1, 5)), RouteSpec.defaults()).within(230)
+                .during(r -> {
+                    if (body.getX() >= t.at(9, 1, 5).getX() && !body.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
+                        body.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 260, 6));
+                    }
+                })
+                .fails(Outcome.NoRoute.class, o -> {
+                    if (o.cause() == null || o.cause().reason() != Reason.NO_WALK) {
+                        throw new GameTestAssertException("missing movement restriction: " + o);
+                    }
+                })
+                .then(Scenes::unaltered);
     }
 
     /**

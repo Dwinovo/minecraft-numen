@@ -87,6 +87,8 @@ public final class NavText {
         return switch (outcome) {
             case Outcome.Arrived arrived -> "arrived";
             // 诊断在许挖许放、设想有料时也没搜出路才给这个结局:这条规格下从这里就是过不去
+            case Outcome.NoRoute noRoute when noRoute.cause() != null && noRoute.cause().reason() == Reason.NO_WALK ->
+                    reason(noRoute.cause().reason()) + ". Try again when I can move";
             case Outcome.NoRoute noRoute -> "found no path to target (" + where + "; every reachable cell was searched"
                     + (spec.changes() ? ", digging, bridging and pillaring included" : "")
                     + ")" + heldUp(noRoute.cause()) + ": there is no way there from here, pick another destination";
@@ -247,6 +249,7 @@ public final class NavText {
             case TOO_FAR_TO_FALL -> "the drop is too far, or the landing would hurt too much";
             case WRONG_DROP -> "the ground is not where the step expected it";
             case NO_GAP -> "there is no gap to jump";
+            case NO_WALK -> "My current movement speed is too low to take that step";
             case NO_SPRINT -> "the jump needs a sprint and I can't sprint";
             case EXCLUDED -> "this walk keeps out of that kind of cell";
             case TRAMPLES -> "landing there would trample it";

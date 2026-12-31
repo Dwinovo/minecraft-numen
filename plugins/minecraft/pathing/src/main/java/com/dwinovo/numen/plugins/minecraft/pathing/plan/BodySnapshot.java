@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import com.dwinovo.numen.api.entity.DigTime;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
 
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -58,6 +59,11 @@ public record BodySnapshot(BodyStats stats, GameType gameMode, float health, dou
     public BodySnapshot afoot() {
         return new BodySnapshot(stats, gameMode, health, safeFallDistance, fallDamageMultiplier, foodLevel,
                 waterMovementEfficiency, inventory, mining, breath, mobility.afoot());
+    }
+
+    /** 水里的推进还取决于水下移动效率。 */
+    public double waterStep() {
+        return Kinematics.wadeTicksPerBlock(stats, waterMovementEfficiency);
     }
 
     public boolean creative() {

@@ -92,6 +92,12 @@ public final class Kinematics {
         return steadyStride(body.movementSpeed(), DEFAULT_FRICTION);
     }
 
+    /** 步速为零时身体不能靠地面推进。原版允许属性取零,游泳与飞行有各自的推进力。 */
+    public static boolean canWalk(BodyStats body) {
+        double ticks = walkTicksPerBlock(body);
+        return ticks > 0 && Double.isFinite(ticks);
+    }
+
     /** 平地走一格要几刻。 */
     public static double walkTicksPerBlock(BodyStats body) {
         return 1 / walkSpeed(body);
@@ -117,7 +123,7 @@ public final class Kinematics {
      */
     public static double waterAcceleration(double speed, double efficiency) {
         efficiency = Math.max(0, Math.min(1, efficiency));
-        return (WATER_ACCELERATION + (speed - WATER_ACCELERATION) * efficiency) * INPUT;
+        return (WATER_ACCELERATION * (1 - efficiency) + speed * efficiency) * INPUT;
     }
 
     // ==================== 竖直 ====================
@@ -535,8 +541,8 @@ public final class Kinematics {
      * 搜索估价的水平底价,这具身体各种走法里真实耗时的下界,见 {@link #pace}。估价是"疾跑底价加额外代价下界":底价按水平距离乘
      * {@code sprint},额外代价(挖、升、降)由搜索按世界另算,价钱都来自这里与成本模型。
      *
-     * @param walk   平地走一格(权衡以它为单位,不进估价)
-     * @param sprint 水平每格:各种走法里最快的,疾跑一格
+     * @param walk   不疾跑时水平一格的耗时下界
+     * @param sprint 允许疾跑时水平一格的耗时下界
      */
     public record Pace(double walk, double sprint) {
 
@@ -547,11 +553,15 @@ public final class Kinematics {
     }
 
     /**
-     * 这具身体的估价底价。水平每格取疾跑一格({@link #sprintTicksPerBlock}):平走、潜行、涉水、疾跑跳、爬梯子的水平耗时都不比它短;
-     * 脚下方块的步速系数只会让走得更慢。
+     * 水平估价取地面与水中较快的底价。水里加速度和摩擦随效率线性插值,每格耗时的最小值在端点:
+     * 效率满时近似平走,效率为零时只靠水中推进。后者给走不动的身体也提供了有限的乐观下界。
      */
     public static Pace pace(BodyStats body) {
-        return new Pace(walkTicksPerBlock(body), sprintTicksPerBlock(body));
+        double water = wadeTicksPerBlock(body, 0);
+        if (!canWalk(body)) {
+            return new Pace(water, water);
+        }
+        return new Pace(Math.min(water, walkTicksPerBlock(body)), Math.min(water, sprintTicksPerBlock(body)));
     }
 
     /**

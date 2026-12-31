@@ -83,10 +83,9 @@ public final class CompanionPorts {
         o.add(key, a);
     }
 
-    /** 按 {@code spec} 与她此刻的身体、端口组一份成本模型:估一格挖多久、许不许挖,与寻路用的是同一份定价。 */
-    static CostModel model(NumenPlayer player, RouteSpec spec) {
-        return CostModel.of(spec, Snapshots.of(player), terrain(player), materials(player, ThrowawayBlocks.factory()),
-                dangers(player));
+    /** 给手边的方块报价:复用寻路的挖掘准入与许可,不用沿途的垫路料和避险表。 */
+    static CostModel digging(NumenPlayer player, RouteSpec spec) {
+        return CostModel.of(spec, Snapshots.of(player), terrain(player), java.util.Optional::empty, Threats.NONE);
     }
 
     private static TerrainPolicy terrain(NumenPlayer player) {

@@ -125,7 +125,7 @@ public final class Goals {
             members.add(hand(targets.get(i).cell(), body));
             prices[i] = targets.get(i).price();
         }
-        return new DigAny(List.copyOf(members), prices, Kinematics.walkTicksPerBlock(body) / members.size());
+        return new DigAny(List.copyOf(members), prices, ActionCosts.WALK / members.size());
     }
 
     // ==================== 够着一个碰撞箱 ====================
@@ -710,7 +710,7 @@ public final class Goals {
                 double ratio = (dx * dx + dy * dy + dz * dz) / (span * span);
                 sum += 1 / Math.max(ratio, 1.0E-3);
             }
-            return sum * ActionCosts.DANGER_BLOCKS * pace.walk();
+            return sum * ActionCosts.DANGER;
         }
 
         /** 势场,没有固定的终点。 */

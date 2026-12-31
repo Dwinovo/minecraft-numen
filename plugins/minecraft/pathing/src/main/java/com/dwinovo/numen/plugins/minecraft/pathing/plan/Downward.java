@@ -15,7 +15,7 @@ import net.minecraft.core.BlockPos;
  * 空着就不是这一步;落上去摔掉的血身体受得起(朝上的滴水石锥尖落一格就疼,{@link BodySnapshot#fallDamage})。
  * 挂在梯子上往下是 {@link Climb}。
  */
-final class Downward implements Move {
+final class Downward extends GroundMove {
 
     private static final List<Heading> HEADINGS = List.of(Heading.DOWN);
 
@@ -31,7 +31,7 @@ final class Downward implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         BlockPos below = from.below();
         if (!stance.grounded() || stance.supportY() != below.getY()) {
             return Premise.fail(from, Reason.WRONG_STANCE);
@@ -67,7 +67,7 @@ final class Downward implements Move {
      * 的节点上断定;其余答"可能",代价至少是落下去的工夫加挖掉脚下那一格的最低价(挖不动的那一格,四周读全了时当场不成立)。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         if (!q.stance().grounded() || q.stance().supportY() != q.y() - 1) {
             return Quick.REJECT;
         }

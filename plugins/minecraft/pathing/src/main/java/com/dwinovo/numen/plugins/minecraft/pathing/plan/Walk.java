@@ -15,7 +15,7 @@ import net.minecraft.core.BlockPos;
  * 攀着,否则在它脚下搭一块桥(要改地形、要有料)。几何照第 0 层 {@link Stepping}
  * 判;过不去时,把身体走过去途中与落定后挡着它的格腾出来——门就开关、其余挖开——再判一次。
  */
-final class Walk implements Move {
+final class Walk extends GroundMove {
 
     @Override
     public MoveKind kind() {
@@ -29,7 +29,7 @@ final class Walk implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         if (stance.kind() == Stance.Kind.SWIMMING) {
             return Premise.fail(from, Reason.WRONG_STANCE);
         }
@@ -115,7 +115,7 @@ final class Walk implements Move {
      * 与四周有半砖、水、梯子这类几何要碰撞箱说了算的格,答"可能",代价按最快的步速加上要挖要放的那几格的最低价。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         if (q.stance().kind() == Stance.Kind.SWIMMING) {
             return Quick.REJECT;
         }

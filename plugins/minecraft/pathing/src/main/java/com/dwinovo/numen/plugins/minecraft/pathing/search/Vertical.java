@@ -121,7 +121,8 @@ final class Vertical {
     /** 这次搜索的竖直额外代价:读 {@code view} 里的方块,按 {@code model} 的身体与规格,目标交出的高度范围。 */
     static Vertical of(SearchView view, CostModel model, Goal goal) {
         Goal.Heights heights = goal.heights();
-        if (heights == null) {
+        // 升降附加价以走出边沿、落地后走回格心为前提。不能走时只保留各目标的水平下界。
+        if (heights == null || !Kinematics.canWalk(model.body().stats())) {
             return NONE;
         }
         BodyStats body = model.body().stats();

@@ -24,6 +24,8 @@ public enum Reason {
     NO_GAP,
     /** 这种走法要疾跑,而规格或身体不许。 */
     NO_SPRINT,
+    /** 此刻身体没有走路所需的推进能力。 */
+    NO_WALK,
     /** 规格排除这种格子(岩浆、危险、流水、易碎)。 */
     EXCLUDED,
     /** 从半格以上落上去会把它踩坏(耕地、海龟蛋;平着走不坏)。 */
@@ -73,7 +75,7 @@ public enum Reason {
      */
     public boolean informative() {
         return switch (this) {
-            case DENIED, NEEDS_CONSENT, NO_DIGGING, NO_PLACING, NO_MATERIALS, UNBREAKABLE, TOO_HARD, WOULD_FLOOD, WOULD_COLLAPSE,
+            case NO_WALK, DENIED, NEEDS_CONSENT, NO_DIGGING, NO_PLACING, NO_MATERIALS, UNBREAKABLE, TOO_HARD, WOULD_FLOOD, WOULD_COLLAPSE,
                     MELTS, INFESTED, EXCLUDED, FORBIDDEN, EDIT_RESTRICTED, OUT_OF_BOUNDS -> true;
             default -> false;
         };

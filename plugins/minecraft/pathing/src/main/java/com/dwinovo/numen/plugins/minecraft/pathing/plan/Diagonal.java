@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
  * 斜走:进斜对角一列(同一层上,落脚高度差由跳与落带过)。身体从两列的交角擦过去,两侧那两列也要让得开——
  * 切角挡不挡由第 0 层 {@link Stepping} 从四列的碰撞箱推导。斜走不改地形,只开关挡路的门。
  */
-final class Diagonal implements Move {
+final class Diagonal extends GroundMove {
 
     @Override
     public MoveKind kind() {
@@ -26,7 +26,7 @@ final class Diagonal implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         if (!stance.grounded()) {
             return Premise.fail(from, Reason.WRONG_STANCE);
         }
@@ -90,7 +90,7 @@ final class Diagonal implements Move {
      * (斜走不改地形);两侧有整块,可能擦过去、可能要起跳。标志字说不清的答"可能",代价按最快的步速斜走一格。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         if (!q.stance().grounded()) {
             return Quick.REJECT;
         }

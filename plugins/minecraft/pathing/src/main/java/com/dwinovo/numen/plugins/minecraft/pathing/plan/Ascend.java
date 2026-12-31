@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
  * <p>落点那一格托不住脚时在它下面垫一块台阶(只在站着时;要改地形、要有料)。过不去时,把身体在落点的脚高上挪过去
  * 途中与落定后挡着的格腾出来(门就开关、其余挖开;起步那一列头顶起跳要的净空也在其中),再判一次。
  */
-final class Ascend implements Move {
+final class Ascend extends GroundMove {
 
     @Override
     public MoveKind kind() {
@@ -31,7 +31,7 @@ final class Ascend implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         BodyStats body = model.body().stats();
         Draft draft = new Draft(model, view);
         BlockPos to = from.offset(heading.dx(), 1, heading.dz());
@@ -105,7 +105,7 @@ final class Ascend implements Move {
      * 说不清的格,答"可能":代价按最快的步速,只挖不垫时台阶还在、照样起跳,加上起跳的工夫与罚分,再加要挖要放的那几格的最低价。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         int dx = heading.dx();
         int dz = heading.dz();
         if (!q.plain()) {

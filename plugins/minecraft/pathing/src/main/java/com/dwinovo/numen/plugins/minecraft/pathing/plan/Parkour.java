@@ -21,7 +21,7 @@ import net.minecraft.core.BlockPos;
  * 落点越高,身体越早落回那个高度,留给水平飞的刻数越少。落点再往前一列不能是这条路线排除的格——
  * 落地时的冲劲会把身体带过去。跑酷不改地形。
  */
-final class Parkour implements Move {
+final class Parkour extends GroundMove {
 
     /** 跳上高一级最远落到第几列。 */
     private static final int ASCEND_SPAN = 3;
@@ -38,7 +38,7 @@ final class Parkour implements Move {
 
 
     @Override
-    public Premise premise(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
+    Premise onFoot(CostModel model, WorldView view, BlockPos from, Stance stance, Heading heading) {
         if (!model.spec().parkour()) {
             return Premise.fail(from, Reason.DISABLED);
         }
@@ -156,7 +156,7 @@ final class Parkour implements Move {
      * 加上起跳的罚分。
      */
     @Override
-    public int quick(Quick q, Heading heading) {
+    int onFoot(Quick q, Heading heading) {
         if (!q.model().spec().parkour() || !q.stance().grounded() || (q.own() & CellFlags.FLUID) != 0) {
             return Quick.REJECT;
         }
