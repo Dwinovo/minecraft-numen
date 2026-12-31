@@ -1124,6 +1124,11 @@ public final class LoopHost implements ClientContext {
         }
     }
 
+    /** 文件改名已经更新了绑定文档,同一人设不产生切换事件。 */
+    void personaMoved(EntryId from, EntryId to) {
+        if (from.equals(bound(Slot.PERSONA))) bindings = bindings.with(Slot.PERSONA, to);
+    }
+
     /** 这一种她挂着哪几条(库里找不到的也在名单上)。 */
     public List<EntryId> mounted(Mount mount) {
         return bindings.mounted(mount);

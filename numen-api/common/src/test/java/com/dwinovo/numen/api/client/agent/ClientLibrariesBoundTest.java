@@ -103,12 +103,12 @@ class ClientLibrariesBoundTest {
 
     @Test
     void whatSheIsBoundToIsTheEntryWithThatId() {
-        JsonObject renamed = row("小焰", "我的");
-        renamed.addProperty("name", "小焰改了名");
+        JsonObject renamed = row("小焰改了名", "我的");
         personas(row("冷面", "自带的"), renamed);
 
-        assertEquals("我的", ClientLibraries.persona(EntryId.parse("小焰")).text());
-        assertEquals("小焰改了名", ClientLibraries.persona(EntryId.parse("小焰")).name(), "id 不变,名字是改过的");
+        assertNull(ClientLibraries.persona(EntryId.parse("小焰")));
+        assertEquals("我的", ClientLibraries.persona(EntryId.parse("小焰改了名")).text());
+        assertEquals("小焰改了名", ClientLibraries.persona(EntryId.parse("小焰改了名")).name());
         assertEquals("自带的", ClientLibraries.persona(EntryId.parse("冷面")).text());
         assertNull(ClientLibraries.persona(EntryId.parse("不存在")), "删掉了");
     }

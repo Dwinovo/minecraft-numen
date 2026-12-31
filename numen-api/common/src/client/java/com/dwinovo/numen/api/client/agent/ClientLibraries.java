@@ -113,7 +113,7 @@ public final class ClientLibraries {
         return personas().stream().filter(p -> p.base().enabled()).toList();
     }
 
-    /** 她绑的这条人设(按 id 认,改名不动 id);库里没有是 {@code null}。 */
+    /** 她绑的这条人设(按文件名对应的 id 认);库里没有是 {@code null}。 */
     public static Persona persona(EntryId id) {
         for (Persona p : personas()) {
             if (p.id().equals(id.toString())) {

@@ -22,6 +22,12 @@ class SystemPromptComposerTest {
     }
 
     @Test
+    void personaBodyIsLiteralEvenWhenItLooksLikeMetadata() {
+        String text = "\uFEFF---\r\nname: An example\r\n---\r\n\r\n  First line  \r\n";
+        assertTrue(SystemPromptComposer.compose(text, catalog(List.of(), List.of()), "").endsWith("# Persona\n" + text));
+    }
+
+    @Test
     void withNothingBoundThePromptIsOnlyTheFixedAndTheAlwaysOnParts() {
         assertEquals(BASE, SystemPromptComposer.compose(null, catalog(List.of(), List.of()), ""));
         assertEquals(BASE, SystemPromptComposer.compose("  \n", catalog(List.of(), List.of()), ""),

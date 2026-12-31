@@ -15,10 +15,8 @@ import com.dwinovo.numen.api.voice.VoiceProfile;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -138,7 +136,7 @@ final class OldLibraryLayout {
 
     /** 清单里记着、盘上一个文件也没有的自带条目是他删掉的:有开关的库里记成关掉(按同伴挂的库没有开关)。 */
     private void switchOffDeleted() throws IOException {
-        Path prefs = client.resolve("prefs.json");
+        Path prefs = client.resolve(ClientPrefs.FILE);
         for (LibraryKind kind : KINDS) {
             if (Mount.chosenPerCompanion(kind)) {
                 continue;
@@ -248,7 +246,8 @@ final class OldLibraryLayout {
                         name = old.name() + "_" + i;
                     }
                 }
-                repoint(kind, old.namespace() + ":" + old.name(), EntryId.own(name).toString());
+                EntryReferences.plan(client, kind, old.namespace() + ":" + old.name(), name,
+                        EntryReferences.Operation.MIGRATION).apply();
                 Files.createDirectories(dir);
                 Files.move(old.path(), dir.resolve(kind.isDirectory() ? name : name + kind.suffix()));
                 taken.add(name);
@@ -286,60 +285,6 @@ final class OldLibraryLayout {
         Path trash = library.resolve(ASIDE).resolve(TRASH);
         Files.createDirectories(trash);
         Files.move(path, trash.resolve(java.util.UUID.randomUUID().toString()), StandardCopyOption.ATOMIC_MOVE);
-    }
-
-    /** 指着 {@code from} 的绑定与开关改指 {@code to}。 */
-    private void repoint(LibraryKind kind, String from, String to) throws IOException {
-        for (Path home : children(client.resolve("companions"))) {
-            Path file = home.resolve(Bindings.FILE);
-            JsonObject binding = readable(file);
-            if (binding == null) {
-                continue;
-            }
-            String before = binding.toString();
-            for (Slot slot : Slot.values()) {
-                if (!slot.kind().equals(kind)) {
-                    continue;
-                }
-                JsonElement value = binding.get(slot.wire());
-                if (value instanceof JsonObject bound) {
-                    replace(bound, "id", from, to);
-                } else {
-                    replace(binding, slot.wire(), from, to);
-                }
-            }
-            for (Mount mount : Mount.values()) {
-                if (mount.kind().equals(kind) && binding.get(mount.wire()) instanceof JsonArray ids) {
-                    replace(ids, from, to);
-                }
-            }
-            if (!binding.toString().equals(before)) {
-                Atomic.write(file, GSON.toJson(binding));
-            }
-        }
-        Path prefs = client.resolve("prefs.json");
-        JsonObject root = readable(prefs);
-        if (root != null && root.get("disabled") instanceof JsonObject off && off.get(kind.dir()) instanceof JsonArray ids
-                && replace(ids, from, to)) {
-            Atomic.write(prefs, GSON.toJson(root));
-        }
-    }
-
-    private static void replace(JsonObject o, String key, String from, String to) {
-        if (o.get(key) instanceof JsonPrimitive p && p.getAsString().equals(from)) {
-            o.addProperty(key, to);
-        }
-    }
-
-    private static boolean replace(JsonArray array, String from, String to) {
-        boolean changed = false;
-        for (int i = 0; i < array.size(); i++) {
-            if (array.get(i) instanceof JsonPrimitive p && p.getAsString().equals(from)) {
-                array.set(i, new JsonPrimitive(to));
-                changed = true;
-            }
-        }
-        return changed;
     }
 
     private void failed(Path path, Exception e) {

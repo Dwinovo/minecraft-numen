@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.store.JsonDoc;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -22,13 +23,14 @@ import java.util.TreeSet;
  */
 public final class ClientPrefs implements Switches {
 
+    static final String FILE = "prefs.json";
     private final JsonDoc doc;
     private int initiative = EventQueue.DEFAULT_LEVEL;
     /** 关掉的条目:库的目录名 → 条目的 id({@link EntryId#toString})。 */
     private final Map<String, Set<String>> disabled = new TreeMap<>();
 
     public ClientPrefs(Home home) {
-        this.doc = new JsonDoc(home.file("prefs.json"), JsonDoc.Format.of(1), home.io());
+        this.doc = new JsonDoc(home.file(FILE), JsonDoc.Format.of(1), home.io());
         try {
             doc.read().ifPresent(o -> {
                 if (o.has("initiative")) {
@@ -66,6 +68,30 @@ public final class ClientPrefs implements Switches {
         if (enabled ? off.remove(id.toString()) : off.add(id.toString())) {
             doc.write(toJson());
         }
+    }
+
+    /** 文件中的引用已随改名写好,同步内存里的开关。 */
+    synchronized void moved(String library, EntryId from, EntryId to) {
+        Set<String> off = disabled.get(library);
+        if (off != null) moveSwitch(off, from.toString(), to.toString());
+    }
+
+    static void moveSwitch(JsonArray ids, String from, String to) {
+        Set<String> off = new LinkedHashSet<>();
+        ids.forEach(id -> {
+            if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString())
+                throw new IllegalStateException("expected a disabled entry id");
+            off.add(id.getAsString());
+        });
+        moveSwitch(off, from, to);
+        ids.asList().clear();
+        off.forEach(ids::add);
+    }
+
+    // 目标文件已不存在,不能沿用同名旧文件留下的开关。
+    private static void moveSwitch(Set<String> off, String from, String to) {
+        if (off.remove(from)) off.add(to);
+        else off.remove(to);
     }
 
     /** 界面读的整份偏好。 */

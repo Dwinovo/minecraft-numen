@@ -48,6 +48,7 @@ public final class ClientMachine {
         McpMode external();
     }
 
+    static final String COMPANIONS = "companions";
     private final Path root;
     private final Home home;
     private final Home library;
@@ -75,7 +76,7 @@ public final class ClientMachine {
         this.keychain = new Keychain(home);
         this.models = new ModelCatalog(() -> Services.config().getProxy());
         this.providers = new ProviderLibrary(hub.library(ProviderLibrary.KIND), new Keys(keychain), models);
-        this.desk = new LibraryDesk(new LibraryDesk.Sources() {
+        this.desk = new LibraryDesk(root, new LibraryDesk.Sources() {
             @Override
             public Library library(LibraryKind kind) {
                 return hub.library(kind);

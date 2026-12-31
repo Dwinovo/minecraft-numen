@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Markdown 文件开头的元信息:{@code ---} 包起来的几行 {@code 键: 值},后面是正文。库里的 {@code .md} 条目(人设、技能的 {@code SKILL.md})
+ * Markdown 文件开头的元信息:{@code ---} 包起来的几行 {@code 键: 值},后面是正文。技能的 {@code SKILL.md}
  * 与她的札记用的都是这一种写法,解析只在这里一处。
  *
  * <p>只认单行的 {@code 键: 值}:没有嵌套、数组、多行字符串——这些文件的元信息只有几个纯文字的字段,不为它引入 YAML 库。

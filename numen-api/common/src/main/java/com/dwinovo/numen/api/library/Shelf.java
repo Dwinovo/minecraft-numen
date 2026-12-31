@@ -7,7 +7,9 @@ import com.dwinovo.numen.api.store.Trees;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -161,6 +163,38 @@ public final class Shelf {
         }
         String leaf = kind.isDirectory() ? id.name() : id.name() + kind.suffix();
         return dir().resolve(leaf);
+    }
+
+    /** 新增单文件,绝不替换现有文件或链接。安装、从插件复制和表单新建走同一个入口。 */
+    public synchronized void createFile(EntryId id, byte[] bytes) throws IOException {
+        if (kind.isDirectory()) throw new IllegalStateException("directory entry");
+        settled().join();
+        Path target = pathOf(id);
+        checkDirectory();
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) throw new FileAlreadyExistsException(target.toString());
+        Files.createDirectories(dir());
+        Path staged = Files.createTempFile(dir(), ".new-", ".tmp");
+        try {
+            Files.write(staged, bytes);
+            Files.move(staged, target);
+            reload();
+            Item installed = get(id);
+            if (installed == null || !java.util.Arrays.equals(bytes, installed.text().getBytes(StandardCharsets.UTF_8))) {
+                if (Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
+                        && java.util.Arrays.equals(bytes, Files.readAllBytes(target))) {
+                    Files.move(target, staged);
+                    reload();
+                }
+                throw new IOException("cannot reload " + target);
+            }
+        } finally {
+            Files.deleteIfExists(staged);
+        }
+    }
+
+    public void checkDirectory() throws IOException {
+        if (Files.isSymbolicLink(dir().getParent()) || Files.isSymbolicLink(dir()))
+            throw new IOException("library directory is a link: " + dir());
     }
 
     /** 写一条文件型的条目(新建或换掉)。 */

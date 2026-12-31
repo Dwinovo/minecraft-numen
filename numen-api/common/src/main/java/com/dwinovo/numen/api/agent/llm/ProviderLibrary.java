@@ -82,7 +82,7 @@ public final class ProviderLibrary {
     /** 新建档案:只有名字必填,其余可以空。id 由名字清洗而来,重名自动加 _2 后缀;名字写进文件。 */
     public Entry create(String name, ConnectionProfile profile) {
         EntryId id = library.unique(EntryId.clean(name, "profile"));
-        library.write(id, EntryName.with(KIND, id, null, write(profile), name));
+        library.write(id, EntryName.with(KIND, id, write(profile), name));
         return entry(library.findAny(id));
     }
 
@@ -93,7 +93,7 @@ public final class ProviderLibrary {
         if (now == null) {
             return null;
         }
-        library.write(entry, EntryName.with(KIND, entry, now.text(), write(profile), now.name()));
+        library.write(entry, EntryName.with(KIND, entry, write(profile), now.name()));
         return entry(library.findAny(entry));
     }
 

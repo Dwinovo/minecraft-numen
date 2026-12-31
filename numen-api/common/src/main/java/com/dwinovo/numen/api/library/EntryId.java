@@ -1,16 +1,24 @@
 package com.dwinovo.numen.api.library;
 
 import java.util.Comparator;
+import java.util.regex.Pattern;
 
 /**
  * 库里一条的身份:谁带来的,加上它的文件名(目录型的库是目录名)。写出来主人自己的就是名字({@code fishing}),插件带来的前面写着插件
  * ({@code tlm:maid-keeping})。名字里不能有冒号({@link #segment}),所以两种写法分得开,主人的与插件的、各插件之间永远不会是同一个。
- * 她的绑定、偏好里的开关、界面与库协议记的都是它;它建出来就不变。
+ * 她的绑定、偏好里的开关、界面与库协议记的都是它。改文件名时要一起迁移引用。
  *
  * @param source 带来它的插件的 id;主人自己的是 {@code null}
  * @param name   文件名
  */
 public record EntryId(String source, String name) implements Comparable<EntryId> {
+
+    private static final Pattern DEVICE = Pattern.compile("(?i)(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³]) *(?:\\.|\\z)");
+
+    /** 可跨平台落盘的路径段。Windows 在第一个点前识别设备名。 */
+    public static boolean portable(String name) {
+        return segment(name) && !name.endsWith(".") && !DEVICE.matcher(name).lookingAt();
+    }
 
     /** 主人自己的在前,再按来源、按名字。 */
     private static final Comparator<EntryId> ORDER = Comparator

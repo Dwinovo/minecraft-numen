@@ -15,8 +15,7 @@ import java.util.Map;
 /**
  * 她的绑定文件({@code binding.json},在她的家里)的内容:单选的三项库条目({@link Slot})各绑着哪一条、多选的({@link Mount})各挂着哪几条、
  * 和她穿的皮肤。
- * 这个文件长什么样只有这里知道:她的大脑({@link LoopHost})读写它。条目只记 id——条目在她的创建者这台电脑的库里解析,id 建出来就不变,
- * 改名不动它。
+ * 这个文件长什么样只有这里知道:她的大脑({@link LoopHost})读写它。条目只记 id,在创建者这台电脑的库里解析。
  *
  * <pre>{@code
  * {"v": 2, "provider": "档案", "persona": "minecraft:小焰", "voice": "派蒙", "skills": ["minecraft:mining-and-ores"],

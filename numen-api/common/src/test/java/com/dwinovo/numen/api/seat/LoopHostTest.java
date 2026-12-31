@@ -23,7 +23,14 @@ import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.LibraryHub;
 import com.dwinovo.numen.api.library.Switches;
+import com.dwinovo.numen.api.mcp.server.McpMode;
 import com.dwinovo.numen.api.mind.Bindings;
+import com.dwinovo.numen.api.mind.ClientMachine;
+import com.dwinovo.numen.api.mind.ClientMcp;
+import com.dwinovo.numen.api.mind.LibraryDesk;
+import com.dwinovo.numen.api.mind.Slot;
+import com.dwinovo.numen.api.persona.PersonaLibrary;
+import com.google.gson.JsonObject;
 import com.dwinovo.numen.api.mind.LoopHost;
 import com.dwinovo.numen.api.mind.Mount;
 import com.dwinovo.numen.api.store.Io;
@@ -44,6 +51,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -619,6 +627,40 @@ class LoopHostTest {
         return new LoopHost(new LoopHost.Parts(UUID.randomUUID(), OWNER, new Home(home, io), clientMain::add, pipe.client(),
                 model, SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
                 libraries::library, id -> "主人", "test"));
+    }
+
+    @Test
+    void anOpenBrainFollowsItsRenamedFileAndOnlySeesThePromptBody() throws Exception {
+        Io io = NumenIo.inline("test");
+        ClientMachine machine = new ClientMachine(dir, io, clientMain::add);
+        PersonaLibrary personas = new PersonaLibrary(machine.library(PersonaLibrary.KIND));
+        UUID companion = UUID.randomUUID();
+        Path home = dir.resolve("companions").resolve(companion.toString());
+        var brain = new LoopHost(new LoopHost.Parts(companion, OWNER, new Home(home, io), clientMain::add, pipe.client(),
+                model, SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL,
+                id -> personas.get(id.toString()).text(), machine::library, id -> "owner", "test"));
+        machine.attach(new ClientMachine.Connection() {
+            public List<LoopHost> brains() { return List.of(brain); }
+            public ClientMcp mcp() { return null; }
+            public McpMode external() { return null; }
+        });
+
+        JsonObject draft = new JsonObject();
+        draft.addProperty("name", "old-file");
+        draft.addProperty("text", "---\nname: literal\n---\n Hello \n");
+        assertNull(machine.desk().handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, draft).problem());
+        brain.bind(Slot.PERSONA, EntryId.own("old-file"));
+        String before = brain.systemPrompt();
+        assertTrue(before.contains("# Persona\n" + draft.get("text").getAsString()));
+        assertTrue(!before.contains("old-file"));
+
+        draft.addProperty("id", "old-file");
+        draft.addProperty("name", "新文件");
+        assertNull(machine.desk().handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, draft).problem());
+        assertEquals(EntryId.own("新文件"), brain.bound(Slot.PERSONA));
+        assertEquals(before, brain.systemPrompt());
+        assertEquals(brain.bound(Slot.PERSONA), brainAt(home, dir.resolve("library")).bound(Slot.PERSONA));
+        brain.dispose();
     }
 
     @Test

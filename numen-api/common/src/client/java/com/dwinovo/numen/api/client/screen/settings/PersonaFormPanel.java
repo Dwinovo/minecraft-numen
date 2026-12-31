@@ -1,5 +1,7 @@
 package com.dwinovo.numen.api.client.screen.settings;
 
+import com.dwinovo.numen.api.data.ModLanguageData;
+import com.dwinovo.numen.api.persona.PersonaLibrary;
 import net.minecraft.client.resources.language.I18n;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
@@ -11,6 +13,7 @@ import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -19,8 +22,6 @@ import java.util.function.Consumer;
  * 名称即文件名,正文是自由 Markdown;两者留空都是内联校验错误。
  * 编辑的是 {@link Draft} 草稿,保存才落盘(与旧表单同语义)。
  */
-import com.dwinovo.numen.api.data.ModLanguageData;
-
 public final class PersonaFormPanel {
 
     /** 表单草稿(id 由宿主管理;名称即 persona/ 目录里的文件名)。 */
@@ -30,7 +31,7 @@ public final class PersonaFormPanel {
     }
 
     private final UiRoot ui = new UiRoot();
-    private final Consumer<Draft> onSave;
+    private final BiConsumer<Draft, Consumer<String>> onSave;
     private final Runnable onCancel;
     /** 删掉正在改的这一条;新建时是 {@code null}。 */
     private final Runnable onDelete;
@@ -39,7 +40,7 @@ public final class PersonaFormPanel {
     private TextField nameField;
     private MultilineTextField textArea;
 
-    public PersonaFormPanel(Consumer<Draft> onSave, Runnable onCancel, Runnable onDelete) {
+    public PersonaFormPanel(BiConsumer<Draft, Consumer<String>> onSave, Runnable onCancel, Runnable onDelete) {
         this.onSave = onSave;
         this.onCancel = onCancel;
         this.onDelete = onDelete;
@@ -75,7 +76,6 @@ public final class PersonaFormPanel {
         // 正文占满剩余高度(编辑器自带滚动),底部留出按钮行。
         textArea = ui.add(new MultilineTextField(draft.text, v -> draft.text = v)
                 .placeholder(t("numen.persona.text_placeholder"))
-                .maxLength(4096)
                 .withLabel(textLabel));
         textArea.setBounds(x, ry, w, NumenStyle.footerTop(y, h) - NumenStyle.HEADER_GAP - ry);
 
@@ -117,15 +117,17 @@ public final class PersonaFormPanel {
 
     private void save() {
         boolean ok = true;
-        if (draft.name == null || draft.name.isBlank()) {
-            nameField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));   // 校验错误内联在错误发生处
+        if (!PersonaLibrary.validName(draft.name)) {
+            nameField.setError(draft.name.isBlank() ? t(ModLanguageData.Keys.GUI_INLINE_REQUIRED)
+                    : I18n.get(ModLanguageData.Keys.PERSONA_INVALID_NAME, PersonaLibrary.MAX_FILE_NAME_BYTES));
             ok = false;
         }
-        if (draft.text == null || draft.text.isBlank()) {
-            textArea.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));
+        if (!PersonaLibrary.validText(draft.text)) {
+            textArea.setError(draft.text.isBlank() ? t(ModLanguageData.Keys.GUI_INLINE_REQUIRED)
+                    : I18n.get(ModLanguageData.Keys.PERSONA_INVALID_TEXT, PersonaLibrary.MAX_BYTES / 1024));
             ok = false;
         }
-        if (ok) onSave.accept(draft);
+        if (ok) onSave.accept(draft, nameField::setError);
     }
 
     private static String t(String key) {

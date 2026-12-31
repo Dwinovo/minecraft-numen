@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.library;
 
 import com.dwinovo.numen.api.Constants;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -29,7 +31,7 @@ public final class Library {
     /**
      * 一条加载了的。
      *
-     * @param name    给人看的名字({@link EntryName}):内容里的一项,改名不动 {@code id}
+     * @param name    给人看的名字({@link EntryName})
      * @param enabled 主人没把它关掉
      */
     public record Entry(EntryId id, String name, Shelf.Item item, boolean enabled) {
@@ -205,7 +207,12 @@ public final class Library {
         if (kind.isDirectory()) {
             shelf.copyIn(own, bundled.path());
         } else {
-            shelf.write(own, bundled.text());
+            try {
+                shelf.createFile(own, bundled.text().getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                Constants.LOG.warn("[numen-library] cannot copy {}: {}", id, e.toString());
+                return "cannot create the local file";
+            }
         }
         return null;
     }

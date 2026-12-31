@@ -588,6 +588,9 @@ public final class ModLanguageData {
         public static final String WIPE_CONFIRM             = "numen.wipe.confirm";
         public static final String LIBRARY_RELOAD           = "numen.library.reload";
         public static final String LIBRARY_FOLDER_AT        = "numen.library.folder_at";
+        public static final String LIBRARY_CONFLICT = "numen.library.conflict";
+        public static final String LIBRARY_DISK = "numen.library.disk";
+
         public static final String PLUGIN_NAV               = "numen.settings.nav.plugins";
         public static final String PLUGIN_BUNDLED           = "numen.plugin.bundled";
         public static final String PLUGIN_JAR               = "numen.plugin.jar";
@@ -701,6 +704,8 @@ public final class ModLanguageData {
         public static final String USAGE_LAST_HIT = "numen.usage.last_hit";
         public static final String USAGE_WASTE = "numen.usage.waste";
         public static final String SCREEN_RENDER_FAILED = "numen.screen.render_failed";
+        public static final String PERSONA_INVALID_NAME = "numen.persona.invalid_name";
+        public static final String PERSONA_INVALID_TEXT = "numen.persona.invalid_text";
         public static final String PERSONA_NAME_PLACEHOLDER = "numen.persona.name_placeholder";
         public static final String STT_DOUBAO_KEY_PLACEHOLDER = "numen.stt.doubao_key_placeholder";
         public static final String THEME_MODE = "numen.theme.mode";
@@ -724,6 +729,9 @@ public final class ModLanguageData {
     }
 
     private static void addEn(Adder adder) {
+        adder.add(Keys.LIBRARY_CONFLICT, "Name in use. No files were replaced.");
+        adder.add(Keys.LIBRARY_DISK, "Could not save or load this entry. Check the library folder.");
+
         adder.add(Keys.GUI_SETTINGS_PROVIDER,      "Provider");
         adder.add(Keys.GUI_SETTINGS_API_KEY,       "API Key");
         adder.add(Keys.GUI_SETTINGS_MODEL,         "Model");
@@ -1541,7 +1549,9 @@ public final class ModLanguageData {
         adder.add(Keys.USAGE_LAST_HIT, "Last turn's hit rate");
         adder.add(Keys.USAGE_WASTE, "⚠ Cache paid again: %s tokens · %s times");
         adder.add(Keys.SCREEN_RENDER_FAILED, "The Numen panel failed to render and fell back — see latest.log for details");
-        adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "Name (also the file name), e.g. Ember");
+        adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "File name without .md, e.g. Ember");
+        adder.add(Keys.PERSONA_INVALID_NAME, "Use a valid file name (up to %s UTF-8 bytes including .md).");
+        adder.add(Keys.PERSONA_INVALID_TEXT, "Enter valid text up to %s KiB.");
         adder.add(Keys.STT_DOUBAO_KEY_PLACEHOLDER, "API Key (old console: appid:access_token)");
         adder.add(Keys.THEME_MODE, "Theme");
         adder.add(Keys.THEME_REDUCED_MOTION, "Reduce motion");
@@ -1569,6 +1579,9 @@ public final class ModLanguageData {
     }
 
     private static void addZh(Adder adder) {
+        adder.add(Keys.LIBRARY_CONFLICT, "本地已有同名资源，未覆盖");
+        adder.add(Keys.LIBRARY_DISK, "无法写入或加载资源，请检查资源库目录。");
+
         adder.add(Keys.GUI_SETTINGS_PROVIDER,      "服务商");
         adder.add(Keys.GUI_SETTINGS_API_KEY,       "API Key");
         adder.add(Keys.GUI_SETTINGS_MODEL,         "模型");
@@ -2383,7 +2396,9 @@ public final class ModLanguageData {
         adder.add(Keys.USAGE_LAST_HIT, "最近一轮命中率");
         adder.add(Keys.USAGE_WASTE, "⚠ 缓存重付 %s tokens · %s 次");
         adder.add(Keys.SCREEN_RENDER_FAILED, "Numen 面板渲染出错,已兜底——详情见 latest.log");
-        adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "名称(即文件名),如 小焰");
+        adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "文件名，不含 .md，如 小焰");
+        adder.add(Keys.PERSONA_INVALID_NAME, "文件名无效，含 .md 最多 %s 个 UTF-8 字节");
+        adder.add(Keys.PERSONA_INVALID_TEXT, "请填写有效正文，最多 %s KiB");
         adder.add(Keys.STT_DOUBAO_KEY_PLACEHOLDER, "API Key(旧版控制台填 appid:access_token)");
         adder.add(Keys.THEME_MODE, "主题");
         adder.add(Keys.THEME_REDUCED_MOTION, "减少动效");

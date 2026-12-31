@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.mind;
 
+import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
@@ -11,13 +12,13 @@ import com.dwinovo.numen.api.keys.Keychain;
 import com.dwinovo.numen.api.keys.Keys;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.EntryName;
-import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
 import com.dwinovo.numen.api.library.NotLoaded;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
 import com.dwinovo.numen.api.mcp.server.McpMode;
 import com.dwinovo.numen.api.persona.PersonaLibrary;
+import com.dwinovo.numen.api.store.StoreException;
 import com.dwinovo.numen.api.voice.VoiceProfile;
 import com.dwinovo.numen.mcp.client.McpConnections;
 import com.dwinovo.numen.mcp.client.McpServerSpec;
@@ -27,6 +28,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -122,11 +126,14 @@ public final class LibraryDesk {
         McpMode external();
     }
 
+    public static final String NAME_IN_USE = "local file name in use";
+    private final Path client;
     private final Sources sources;
     /** 型号目录与连通性检测问的目录。 */
     private final ModelCatalog catalog;
 
-    public LibraryDesk(Sources sources, ModelCatalog catalog) {
+    public LibraryDesk(Path client, Sources sources, ModelCatalog catalog) {
+        this.client = client;
         this.sources = sources;
         this.catalog = catalog;
     }
@@ -146,8 +153,7 @@ public final class LibraryDesk {
             return schedules(owner, op, body);
         }
         Done done = switch (kind) {
-            case PERSONA -> contentLibrary(PersonaLibrary.KIND, op, body,
-                    b -> required(b, "text", "a persona needs a text"));
+            case PERSONA -> PUT.equals(op) ? savePersona(body) : contentLibrary(PersonaLibrary.KIND, op, body, null);
             case PROVIDER -> contentLibrary(ProviderLibrary.KIND, op, body,
                     b -> ProviderLibrary.write(ProviderLibrary.profileFromJson(b)));
             case SKILL -> contentLibrary(SkillRegistry.KIND, op, body, null);
@@ -223,7 +229,7 @@ public final class LibraryDesk {
         JsonArray out = new JsonArray();
         switch (kind) {
             case PERSONA -> rows(sources.library(PersonaLibrary.KIND), out, (entry, row) ->
-                    row.addProperty("text", FrontMatter.parse(entry.text()).content().strip()));
+                    row.addProperty("text", entry.text()));
             case PROVIDER -> providerRows(out);
             case SKILL -> {
                 Library skills = sources.library(SkillRegistry.KIND);
@@ -425,12 +431,24 @@ public final class LibraryDesk {
         String text(JsonObject body);
     }
 
-    private static String required(JsonObject body, String key, String problem) {
-        String text = string(body, key);
-        if (text == null || text.isBlank()) {
-            throw new IllegalArgumentException(problem);
+    private Done savePersona(JsonObject body) {
+        String name = string(body, "name");
+        String text = string(body, "text");
+        if (!PersonaLibrary.validName(name)) return Done.problem("invalid persona file name");
+        if (!PersonaLibrary.validText(text)) return Done.problem("invalid persona text");
+        EntryId from = EntryId.parse(string(body, "id"));
+        if (body.has("id") && from == null) return Done.problem("no such entry");
+        if (from != null && !from.isOwn()) return Done.problem(Library.READ_ONLY);
+        EntryId to = EntryId.own(name);
+        try {
+            PersonaEdits.save(client, sources, from, to, text, string(body, "original"));
+            return from == null ? new Done(null, created(to)) : Done.ok();
+        } catch (FileAlreadyExistsException conflict) {
+            return Done.problem(NAME_IN_USE);
+        } catch (IOException | StoreException e) {
+            Constants.LOG.warn("[numen-library] cannot save persona {}: {}", to, e.toString());
+            return Done.problem("cannot save persona");
         }
-        return text;
     }
 
     /**
@@ -493,11 +511,11 @@ public final class LibraryDesk {
             if (!id.isOwn()) {
                 return Done.problem(Library.READ_ONLY);
             }
-            library.write(id, EntryName.with(kind, id, now.text(), text, name));
+            library.write(id, EntryName.with(kind, id, text, name));
             return Done.ok();
         }
         EntryId target = library.unique(EntryId.clean(name, kind.dir()));
-        library.write(target, EntryName.with(kind, target, null, text, name));
+        library.write(target, EntryName.with(kind, target, text, name));
         return new Done(null, created(target));
     }
 
@@ -671,7 +689,7 @@ public final class LibraryDesk {
         } catch (RuntimeException unreadable) {
             return Done.problem("unreadable MCP server");
         }
-        library.write(id, EntryName.with(McpClientConfig.KIND, id, entry.text(), spec.withEnabled(on).write(), entry.name()));
+        library.write(id, EntryName.with(McpClientConfig.KIND, id, spec.withEnabled(on).write(), entry.name()));
         return Done.ok();
     }
 

@@ -59,17 +59,22 @@ final class PersonaSection extends EntrySection<ClientLibraries.Persona> {
         form(p.base(), d);
     }
 
-    /** 推进表单页:{@code editing} 为 {@code null} 是新建;改已有的那一条,改名只改它的名字,id 不变。 */
+    /** 推进表单页:{@code editing} 为 {@code null} 是新建;编辑时保留打开时的正文,避免覆盖外部修改。 */
     private void form(ClientLibraries.Base editing, PersonaFormPanel.Draft draft) {
-        PersonaFormPanel form = new PersonaFormPanel(d -> {
+        String original = draft.text;
+        PersonaFormPanel form = new PersonaFormPanel((d, error) -> {
             JsonObject body = new JsonObject();
             if (editing != null) {
                 body.addProperty("id", editing.id());
+                body.addProperty("original", original);
             }
-            body.addProperty("name", d.name.trim());
-            body.addProperty("text", d.text.trim());
-            ClientCompanions.library().put(LibraryDesk.PERSONA, body);
-            host.pop();
+            body.addProperty("name", d.name);
+            body.addProperty("text", d.text);
+            ClientCompanions.library().put(LibraryDesk.PERSONA, body, reply -> {
+                if (reply.ok()) host.pop();
+                else error.accept(I18n.get(LibraryDesk.NAME_IN_USE.equals(reply.problem())
+                        ? ModLanguageData.Keys.LIBRARY_CONFLICT : ModLanguageData.Keys.LIBRARY_DISK));
+            });
         }, host::pop, deletion(editing));
         host.push(new FormPage(host, title(), editing == null ? I18n.get("numen.persona.add") : editing.name(),
                 new FormPage.Form() {

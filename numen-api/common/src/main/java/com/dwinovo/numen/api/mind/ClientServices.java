@@ -92,7 +92,7 @@ public final class ClientServices {
     /** 一只同伴的大脑:家在她自己的目录里,模型是她绑的档案,人设正文每轮现取。 */
     private LoopHost brain(SeatClient seat, UUID companion) {
         PersonaLibrary personas = new PersonaLibrary(machine.library(PersonaLibrary.KIND));
-        Home hers = new Home(machine.root().resolve("companions").resolve(companion.toString()), machine.home().io());
+        Home hers = new Home(machine.root().resolve(ClientMachine.COMPANIONS).resolve(companion.toString()), machine.home().io());
         return new LoopHost(new LoopHost.Parts(companion, player, hers, main, seat,
                 new LlmMind(machine::providers, machine.models()), mcp, () -> external.driving(companion),
                 machine.prefs()::initiative,

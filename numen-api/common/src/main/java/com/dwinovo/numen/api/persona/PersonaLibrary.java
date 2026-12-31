@@ -1,25 +1,47 @@
 package com.dwinovo.numen.api.persona;
 
 import com.dwinovo.numen.api.library.EntryId;
-import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
+import com.dwinovo.numen.api.library.NotLoaded;
 
-/**
- * 主人的人设库:库的一种({@link #KIND}),<b>一个 .md 文件就是一个人设</b>——{@code persona/<名字>.md}。
- * 开头可以有一段和 {@code SKILL.md} 同一种写法的元信息,{@code name:} 是给人看的名字({@link com.dwinovo.numen.api.library.EntryName});
- * 其余是正文,想写啥写啥,原样注入 {@code <persona>},零结构约束,界面列表用正文截断做预览。插件带来的
- * 从 jar 里读,主人自己的在他的库目录里,存储、开关都是 {@link Library} 这一套;写在库协议那一处({@code LibraryDesk})。
- * 这里只声明条目长什么样,并给消费方一个按人设 id 取正文的口。
- *
- * <p>人设的 id({@link EntryId})建出来就不变,同伴的绑定记的是它。
- */
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
+
+/** 一个人设是一份 Markdown。文件名决定身份,全文就是给模型的提示词。 */
 public final class PersonaLibrary {
 
-    /** 人设这种库:一条一个 {@code .md}。 */
-    public static final LibraryKind KIND = LibraryKind.files("persona", ".md");
+    private static final String SUFFIX = ".md";
+    public static final int MAX_FILE_NAME_BYTES = 200;
+    public static final int MAX_BYTES = 32 * 1024;
+    private static final String SPACE = "\\p{IsWhite_Space}\\uFEFF";
+    private static final Pattern EDGE_SPACE = Pattern.compile("^[" + SPACE + "]|[" + SPACE + "]\\z");
+    private static final Pattern CONTENT = Pattern.compile("[^" + SPACE + "]");
+    public static final LibraryKind KIND = new LibraryKind("persona", SUFFIX, null, (id, text) ->
+            new LibraryKind.Called(id.name(), validName(id.name()) && validText(text) ? null : NotLoaded.Reason.UNREADABLE));
 
-    /** 一个人设。{@code id} 是 {@link EntryId} 的写法,{@code name} 是给人看的名字,{@code text} 是正文(不含元信息)。 */
+    /** 只剥最后一个扩展名。不可原样安装的名字没有对应的本地条目。 */
+    public static EntryId fileId(String fileName) {
+        if (fileName == null || !fileName.endsWith(SUFFIX)) return null;
+        String name = fileName.substring(0, fileName.length() - SUFFIX.length());
+        return validName(name) ? EntryId.own(name) : null;
+    }
+
+    public static boolean validName(String name) {
+        return EntryId.portable(name) && fits(name + SUFFIX, MAX_FILE_NAME_BYTES)
+                && !EDGE_SPACE.matcher(name).find();
+    }
+
+    public static boolean validText(String text) {
+        return text != null && fits(text, MAX_BYTES) && text.indexOf('\0') < 0
+                && CONTENT.matcher(text).find();
+    }
+
+    private static boolean fits(String value, int bytes) {
+        return value.length() <= bytes && StandardCharsets.UTF_8.newEncoder().canEncode(value)
+                && value.getBytes(StandardCharsets.UTF_8).length <= bytes;
+    }
+
     public record Persona(String id, String name, String text) {}
 
     private final Library library;
@@ -28,13 +50,9 @@ public final class PersonaLibrary {
         this.library = library;
     }
 
-    /** 这个 id 的、此刻在用的人设;没有、被关掉或没有正文是 {@code null}。 */
+    /** 这个 id 的、此刻在用的人设。 */
     public Persona get(String id) {
         Library.Entry entry = library.find(EntryId.parse(id));
-        return entry == null || persona(entry).text().isEmpty() ? null : persona(entry);
-    }
-
-    private static Persona persona(Library.Entry entry) {
-        return new Persona(entry.id().toString(), entry.name(), FrontMatter.parse(entry.text()).content().strip());
+        return entry == null ? null : new Persona(entry.id().toString(), entry.name(), entry.text());
     }
 }

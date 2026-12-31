@@ -11,7 +11,6 @@ import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryHub;
 import com.dwinovo.numen.api.library.LibraryKind;
 import com.dwinovo.numen.api.library.Shipped;
-import com.dwinovo.numen.api.library.Switches;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
 import com.dwinovo.numen.api.mcp.server.McpMode;
 import com.dwinovo.numen.api.persona.PersonaLibrary;
@@ -25,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
@@ -32,9 +32,12 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 库里一条的身份是 id,建出来就不变:改名只写名字那一项。按 id 记着的东西(她的绑定、偏好里的开关)改名之后都还指着它。
+ * JSON 改名只改展示名。人设改名时文件和引用一起变。
  */
 class LibraryDeskRenameTest {
 
@@ -53,11 +56,12 @@ class LibraryDeskRenameTest {
         Io io = Io.direct(e -> {
             throw e;
         });
-        hub = LibraryHub.local(new Home(dir.resolve("library"), io), Switches.inMemory(), SOURCE::equals);
+        ClientPrefs prefs = new ClientPrefs(new Home(dir, io));
+        hub = LibraryHub.local(new Home(dir.resolve("library"), io), prefs, SOURCE::equals);
         ProviderLibrary providers = new ProviderLibrary(hub.library(ProviderLibrary.KIND),
                 new Keys(new Keychain(new Home(dir.resolve("keys"), io))),
                 new ModelCatalog(() -> ""));
-        desk = new LibraryDesk(new LibraryDesk.Sources() {
+        desk = new LibraryDesk(dir, new LibraryDesk.Sources() {
             @Override
             public Library library(LibraryKind kind) {
                 return hub.library(kind);
@@ -70,7 +74,7 @@ class LibraryDeskRenameTest {
 
             @Override
             public ClientPrefs prefs() {
-                return null;
+                return prefs;
             }
 
             @Override
@@ -116,7 +120,7 @@ class LibraryDeskRenameTest {
         return null;
     }
 
-    /** 每种库各走一遍:建、关掉、改名;id 不变,名字换了,开关还关着,绑定还解析得到。 */
+    /** 各 JSON 库走一遍:建、关掉、改名;id 不变,名字换了,开关还关着,绑定还解析得到。 */
     private void renameKeepsTheId(String kind, LibraryKind library, JsonObject draft) {
         draft.addProperty("name", "旧名字");
         String id = create(kind, draft);
@@ -138,13 +142,41 @@ class LibraryDeskRenameTest {
     }
 
     @Test
-    void renamingAPersonaKeepsItsIdAndOnlyTheBodyGoesIntoThePersona() {
-        renameKeepsTheId(LibraryDesk.PERSONA, PersonaLibrary.KIND, json("{\"text\":\"## 身份\\n傲娇\"}"));
+    void renamingAPersonaMovesTheFileSwitchAndOnlyItsOwnBindings() throws Exception {
+        String id = create(LibraryDesk.PERSONA, json("{\"name\":\"旧名字\",\"text\":\"## 身份\\n傲娇\"}"));
+        Library library = hub.library(PersonaLibrary.KIND);
+        library.setEnabled(EntryId.own(id), false);
+        Path legacy = binding("{\"v\":1,\"persona\":{\"by\":\"owner\",\"id\":\"旧名字\"}}");
+        Path latest = binding("{\"v\":2,\"persona\":\"旧名字\",\"voice\":\"旧名字\",\"other\":1}");
+        Path plugin = binding("{\"v\":2,\"persona\":\"plugin:旧名字\"}");
+        String before = Files.readString(plugin);
 
-        assertEquals("## 身份\n傲娇", row(LibraryDesk.PERSONA, "旧名字").get("text").getAsString(), "界面拿到的是正文");
-        hub.library(PersonaLibrary.KIND).setEnabled(EntryId.own("旧名字"), true);
-        assertEquals("## 身份\n傲娇", new PersonaLibrary(hub.library(PersonaLibrary.KIND)).get("旧名字").text(),
-                "进 <persona> 的只有正文,不带元信息");
+        var rename = json("{\"id\":\"旧名字\",\"name\":\"新名字\",\"text\":\"## 身份\\n傲娇\"}");
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, rename).problem());
+        assertNull(row(LibraryDesk.PERSONA, id));
+        var entry = row(LibraryDesk.PERSONA, "新名字");
+        assertEquals("新名字", entry.get("name").getAsString());
+        assertEquals("## 身份\n傲娇", entry.get("text").getAsString());
+        assertFalse(entry.get("enabled").getAsBoolean());
+        assertTrue(library.enabled(EntryId.own(id)));
+        assertEquals(1, library.entries().size());
+        assertFalse(Files.exists(dir.resolve("library/persona/旧名字.md")));
+        assertEquals("新名字", json(Files.readString(legacy)).getAsJsonObject("persona").get("id").getAsString());
+        assertEquals(json("{\"v\":2,\"persona\":\"新名字\",\"voice\":\"旧名字\",\"other\":1}"), json(Files.readString(latest)));
+        assertEquals(before, Files.readString(plugin));
+        var personas = new PersonaLibrary(library);
+        assertNull(personas.get("新名字"));
+        open();
+        library = hub.library(PersonaLibrary.KIND);
+        assertFalse(library.enabled(EntryId.own("新名字")));
+        assertTrue(library.enabled(EntryId.own(id)));
+        library.setEnabled(EntryId.own("新名字"), true);
+        assertEquals("## 身份\n傲娇", new PersonaLibrary(library).get("新名字").text());
+    }
+
+    private Path binding(String json) throws java.io.IOException {
+        Path home = Files.createDirectories(dir.resolve("companions").resolve(UUID.randomUUID().toString()));
+        return Files.writeString(home.resolve(Bindings.FILE), json);
     }
 
     @Test
@@ -171,7 +203,7 @@ class LibraryDeskRenameTest {
     void anEntryWithoutANameOfItsOwnIsCalledByItsFileName() {
         String id = create(LibraryDesk.PERSONA, json("{\"name\":\"小焰\",\"text\":\"傲娇\"}"));
 
-        assertEquals("傲娇\n", hub.library(PersonaLibrary.KIND).findAny(EntryId.parse(id)).text(),
+        assertEquals("傲娇", hub.library(PersonaLibrary.KIND).findAny(EntryId.parse(id)).text(),
                 "名字和文件名一样就不写进文件");
         assertEquals("小焰", row(LibraryDesk.PERSONA, id).get("name").getAsString());
     }
@@ -225,45 +257,97 @@ class LibraryDeskRenameTest {
     }
 
     @Test
-    void aMarkdownEntryKeepsTheFrontMatterItDidNotSetAcrossARenameAndABodyEdit() throws java.io.IOException {
+    void markdownIsLiteralThroughScanRenameAndCombinedEdit() throws Exception {
         Path file = dir.resolve("library/persona/小焰.md");
-        java.nio.file.Files.createDirectories(file.getParent());
-        java.nio.file.Files.writeString(file, """
-                ---
-                description: 傲娇的小恶魔
-                name: 小焰
-                author: 某位玩家
-                ---
-
-                旧正文
-                """);
+        Files.createDirectories(file.getParent());
+        String body = "\uFEFF---\r\nname: 另一个名字\r\nauthor: 原作者\r\n---\r\n\r\n旧正文  \r\n";
+        Files.writeString(file, body);
         assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.RELOAD, new JsonObject()).problem());
+        var personas = new PersonaLibrary(hub.library(PersonaLibrary.KIND));
+        assertEquals("小焰", personas.get("小焰").name());
+        assertEquals(body, personas.get("小焰").text());
+        assertEquals(body, row(LibraryDesk.PERSONA, "小焰").get("text").getAsString());
 
-        JsonObject renamed = json("{\"id\":\"小焰\",\"name\":\"焰焰\",\"text\":\"新正文\"}");
-        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, renamed).problem());
-        assertEquals("""
-                ---
-                description: 傲娇的小恶魔
-                name: 焰焰
-                author: 某位玩家
-                ---
+        var edit = json("{\"id\":\"小焰\",\"name\":\"焰 焰.md\"}");
+        edit.addProperty("text", body);
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        assertFalse(Files.exists(file));
+        assertEquals(body, Files.readString(file.resolveSibling("焰 焰.md.md")));
+        edit.addProperty("id", "焰 焰.md");
+        edit.addProperty("name", "小焰");
+        edit.addProperty("text", "  新正文  ");
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        assertEquals("  新正文  ", Files.readString(file));
+        assertEquals("  新正文  ", personas.get("小焰").text());
+        edit.addProperty("id", "小焰");
+        edit.addProperty("text", "---\nname: 不读\n---\n");
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        assertEquals("---\nname: 不读\n---\n", personas.get("小焰").text());
+    }
 
-                新正文
-                """,
-                hub.library(PersonaLibrary.KIND).findAny(EntryId.own("小焰")).text(),
-                "只换名字那一项,在原处;别的键原样、次序不变");
+    @Test
+    void invalidOrOccupiedNamesAndStaleEditsDoNotModifyFilesOrReferences() throws Exception {
+        var create = json("{\"name\":\"甲\",\"text\":\"旧\"}");
+        create(LibraryDesk.PERSONA, create);
+        Path original = dir.resolve("library/persona/甲.md");
+        Path other = Files.writeString(original.resolveSibling("乙.md"), "外部");
+        Path ref = binding("{\"v\":2,\"persona\":\"甲\"}");
+        assertEquals(LibraryDesk.NAME_IN_USE, desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, create).problem());
+        var edit = json("{\"id\":\"甲\",\"name\":\"乙\",\"text\":\"改\"}");
+        assertEquals(LibraryDesk.NAME_IN_USE, desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        for (String name : List.of("..", " 乙", "CON.foo", "甲/乙", "X.", "雪".repeat(66))) {
+            edit.addProperty("name", name);
+            assertNotNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        }
+        assertEquals("旧", Files.readString(original));
+        Files.writeString(original, "外部编辑");
+        edit.addProperty("name", "甲");
+        assertNotNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        assertEquals("外部编辑", Files.readString(original));
+        assertEquals("外部", Files.readString(other));
+        assertEquals("甲", json(Files.readString(ref)).get("persona").getAsString());
+        try (var files = Files.list(original.getParent())) {
+            assertEquals(2, files.count());
+        }
+    }
 
-        JsonObject back = json("{\"id\":\"小焰\",\"name\":\"小焰\",\"text\":\"新正文\"}");
-        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, back).problem());
-        assertEquals("""
-                ---
-                description: 傲娇的小恶魔
-                author: 某位玩家
-                ---
+    @Test
+    void renamingDoesNotInheritADisabledSwitchFromADeletedFile() {
+        create(LibraryDesk.PERSONA, json("{\"name\":\"甲\",\"text\":\"原文\"}"));
+        create(LibraryDesk.PERSONA, json("{\"name\":\"乙\",\"text\":\"已删\"}"));
+        Library library = hub.library(PersonaLibrary.KIND);
+        library.setEnabled(EntryId.own("乙"), false);
+        assertNull(library.delete(EntryId.own("乙")));
+        var edit = json("{\"id\":\"甲\",\"name\":\"乙\",\"text\":\"原文\"}");
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        assertTrue(library.enabled(EntryId.own("乙")));
+        open();
+        assertTrue(hub.library(PersonaLibrary.KIND).enabled(EntryId.own("乙")));
+    }
 
-                新正文
-                """,
-                hub.library(PersonaLibrary.KIND).findAny(EntryId.own("小焰")).text(),
-                "名字改回文件名:名字那一项拿掉,别的留着");
+    @Test
+    void aConcurrentBindingEditIsNotLostWhenAReferenceUpdateIsRolledBack() throws Exception {
+        String before = "{\"v\":2,\"persona\":\"甲\"}";
+        Path first = binding(before);
+        Path second = binding(before);
+        Path changed = first.compareTo(second) < 0 ? second : first;
+        var refs = EntryReferences.plan(dir, PersonaLibrary.KIND, "甲", "乙", EntryReferences.Operation.RENAME);
+        Files.writeString(changed, "{}");
+        assertThrows(java.io.IOException.class, refs::apply);
+        refs.rollback();
+        assertEquals("{}", Files.readString(changed));
+        assertEquals(before, Files.readString(changed.equals(first) ? second : first));
+    }
+
+    @Test
+    void unreadableReferenceCancelsTheRenameBeforeMovingAnything() throws Exception {
+        create(LibraryDesk.PERSONA, json("{\"name\":\"甲\",\"text\":\"旧\"}"));
+        Path reference = binding("{\"v\":2,\"persona\":\"甲\"}");
+        binding("{");
+        var edit = json("{\"id\":\"甲\",\"name\":\"乙\",\"text\":\"新\"}");
+        assertNotNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, edit).problem());
+        assertEquals("旧", Files.readString(dir.resolve("library/persona/甲.md")));
+        assertFalse(Files.exists(dir.resolve("library/persona/乙.md")));
+        assertEquals("甲", json(Files.readString(reference)).get("persona").getAsString());
     }
 }
