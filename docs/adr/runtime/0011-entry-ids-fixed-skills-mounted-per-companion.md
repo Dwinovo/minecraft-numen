@@ -1,6 +1,6 @@
 # 0011 库条目的 id 固定;她的绑定只记 id,分单选与多选;技能只在主人的库里,按同伴挂载
 
-- 状态:已接受,已落地;id 的写法与自带内容的同步被 [0016](0016-library-is-the-players-shipped-stays-in-jars.md) 修订
+- 状态:已接受,已落地;id 的写法与自带内容的同步被 [0016](0016-library-is-the-players-shipped-stays-in-jars.md) 修订；人设命名与交付规则被 [0019](0019-personas-use-the-original-markdown-file.md) 修订
 - 日期:2026-11-30
 - 修订:[0006](0006-keepers-ownership-use-provenance.md) 的"出处"(第 14–17 条:每项绑定记着是谁绑的)、[0008](0008-brain-on-owners-client.md) 第 1 条表里"插件登记的技能在服务端"与座位上的 `skill/read`
 - 另见:[0004](0004-host-library-is-the-server-directory.md) 的修订(库都在主人电脑上)、[0010](0010-conversations-stored-on-server.md)(读过的技能正文在对话记录里)

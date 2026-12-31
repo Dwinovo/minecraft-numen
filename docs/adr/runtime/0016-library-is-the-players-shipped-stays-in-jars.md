@@ -1,6 +1,6 @@
 # 0016 库目录只放玩家自己的,自带的留在 jar 里直接读;插件带来的叫 `插件:名字`,和玩家自己的互不相干
 
-- 状态:已落地
+- 状态:已落地；人设命名与交付规则被 [0019](0019-personas-use-the-original-markdown-file.md) 修订
 - 日期:2026-12-29
 - 修订:[0011](0011-entry-ids-fixed-skills-mounted-per-companion.md) 的第 1 条(id 是 `命名空间:文件名`)与第 4 条("随模组与插件带来的技能同步进主人的库")
 - 另见:[0008](0008-brain-on-owners-client.md)(只有脑子用的放客户端)、[ui 0010](../ui/0010-settings-use-the-left-button-only.md)(这些条目在设置里怎么看、怎么改)
