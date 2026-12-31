@@ -124,6 +124,36 @@ class ApiSearchTest {
     }
 
     @Test
+    void partOfANamespaceDoesNotMatchEveryFunctionUnderIt() {
+        String text = ApiSearch.search("+gts gt", ApiSearch.MAX_RESULTS, null);
+        assertTrue(text.contains(GUIDE), text);
+        assertFalse(text.contains("function gts.oven.bake("), text);
+        assertTrue(search("+gts bak").contains("function gts.oven.bake("));
+        assertTrue(search("oven.ba").contains("function gts.oven.bake("));
+    }
+
+    @Test
+    void partOfALibraryNameStillMatchesItsFunctions() {
+        assertTrue(search("+gts ove").contains("function gts.oven.bake("));
+    }
+
+    @Test
+    void fullNamespaceWithUnderscoresStillMatchesItsFunctions() {
+        Handle registration = ApiRegistry.register("gt_test_oven", Oven.class);
+        try {
+            assertTrue(search("gt_test_oven").contains("function gt_test_oven.bake("));
+        } finally {
+            registration.close();
+        }
+    }
+
+    @Test
+    void aRequiredFunctionStillMatchesWithAShortNamespace() {
+        assertTrue(search("+bake gt").contains("function gts.oven.bake("));
+        assertTrue(search("+bake unknown").startsWith("No match"));
+    }
+
+    @Test
     void keywordsAlsoReadTheSummaryOfEachFunction() {
         String text = search("furnace");
         assertTrue(text.contains("function gts.kiln.smelt("), "summary says furnace: " + text);
