@@ -1,4 +1,4 @@
-package com.dwinovo.numen.mcp.client.auth;
+package com.dwinovo.numen.oauth;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

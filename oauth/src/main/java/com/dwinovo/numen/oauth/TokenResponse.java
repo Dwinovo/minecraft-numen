@@ -1,4 +1,4 @@
-package com.dwinovo.numen.mcp.client.auth;
+package com.dwinovo.numen.oauth;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -13,7 +13,16 @@ import java.util.Map;
  * @param refreshToken 没发是 null
  * @param expiresIn    {@code expires_in} 秒;没写是 0
  */
-record TokenResponse(String accessToken, String refreshToken, long expiresIn) {
+public record TokenResponse(String accessToken, String refreshToken, long expiresIn) {
+
+    public static TokenResponse refresh(String endpoint, String refreshToken, String clientId, String resource)
+            throws IOException, InterruptedException, OAuthException {
+        return request(endpoint, Map.of("grant_type", "refresh_token", "refresh_token", refreshToken), clientId, resource);
+    }
+
+    @Override public String toString() {
+        return "TokenResponse[redacted]";
+    }
 
     /**
      * 向令牌端点发一次请求。公开客户端:{@code client_id} 在请求体里,不带密钥。两种 grant 只差 {@code grant} 里的参数。

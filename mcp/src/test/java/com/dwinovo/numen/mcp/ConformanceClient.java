@@ -2,7 +2,7 @@ package com.dwinovo.numen.mcp;
 
 import com.dwinovo.numen.mcp.client.McpLink;
 import com.dwinovo.numen.mcp.client.McpServerSpec;
-import com.dwinovo.numen.mcp.client.auth.CredentialStore;
+import com.dwinovo.numen.oauth.CredentialStore;
 import com.dwinovo.numen.mcp.client.auth.McpOAuth;
 import com.dwinovo.numen.mcp.protocol.Tool;
 import com.google.gson.JsonObject;

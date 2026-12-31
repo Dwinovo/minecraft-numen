@@ -1,4 +1,4 @@
-package com.dwinovo.numen.mcp.client.auth;
+package com.dwinovo.numen.oauth;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

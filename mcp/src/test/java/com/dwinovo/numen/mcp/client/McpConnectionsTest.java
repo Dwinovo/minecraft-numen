@@ -27,7 +27,7 @@ class McpConnectionsTest {
 
     private McpConnections manager() {
         Map<String, String> vault = new HashMap<>();
-        McpOAuth oauth = new McpOAuth(new com.dwinovo.numen.mcp.client.auth.CredentialStore() {
+        McpOAuth oauth = new McpOAuth(new com.dwinovo.numen.oauth.CredentialStore() {
             @Override
             public String get(String key) {
                 return vault.get(key);

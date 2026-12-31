@@ -1,5 +1,7 @@
 package com.dwinovo.numen.mcp.client.auth;
 
+import com.dwinovo.numen.oauth.OAuthException;
+import com.dwinovo.numen.oauth.OAuthHttp;
 import com.dwinovo.numen.mcp.client.McpServerSpec;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

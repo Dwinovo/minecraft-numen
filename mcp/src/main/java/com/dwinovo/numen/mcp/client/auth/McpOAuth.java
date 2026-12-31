@@ -1,31 +1,24 @@
 package com.dwinovo.numen.mcp.client.auth;
 
+import com.dwinovo.numen.oauth.BrowserAuthorization;
+import com.dwinovo.numen.oauth.CredentialStore;
+import com.dwinovo.numen.oauth.TokenResponse;
 import com.dwinovo.numen.mcp.client.McpServerSpec;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * 接入要登录的 MCP 服务器(OAuth 2.1,MCP 2025-11-25 授权规范)。授权请求与 PKCE、令牌端点、授权服务器元数据、动态注册、
- * 回调参数的解析都是自己实现的(同包的 {@link OAuthHttp}、{@link FormCodec}、{@link Pkce}、{@link AuthorizationServer}、{@link TokenResponse});MCP 特有的几步在这里与同包的几个类里:
+ * 接入要登录的 MCP 服务器(OAuth 2.1,MCP 2025-11-25 授权规范)。浏览器授权用 {@link BrowserAuthorization},MCP 特有的几步在这里与同包的几个类里:
  * <ol>
  *   <li>资源元数据发现({@link Discovery}):401 的 {@code resource_metadata},没有就按规范探 well-known;</li>
  *   <li>客户端注册按规范的优先顺序({@link ClientRegistration});</li>
@@ -45,14 +38,13 @@ public final class McpOAuth {
 
     private static final Logger LOG = LoggerFactory.getLogger("Numen");
     /** 授权时等人最久多久。 */
-    public static final long AUTH_TIMEOUT_MS = 5 * 60 * 1000;
+    public static final long AUTH_TIMEOUT_MS = BrowserAuthorization.TIMEOUT_MS;
     /** 离过期不到这么久就先刷新。 */
     private static final long REFRESH_MARGIN_MS = 60_000;
     /** 钥匙串里存这台服务器令牌的"服务名":文件名安全,和模型服务的 key 同住一本。 */
     private static final String KEY_PREFIX = "mcp-oauth.";
 
-    /** 等着回调网址的授权,按 {@code state}。 */
-    private static final Map<String, CompletableFuture<Map<String, String>>> WAITING = new ConcurrentHashMap<>();
+    private static final BrowserAuthorization AUTH = new BrowserAuthorization();
 
     /** 一个服务器存下的令牌。 */
     private record Stored(String accessToken, String refreshToken, long expiresAt, String tokenEndpoint, String issuer,
@@ -103,8 +95,7 @@ public final class McpOAuth {
             return false;
         }
         try {
-            TokenResponse tokens = TokenResponse.request(s.tokenEndpoint(),
-                    Map.of("grant_type", "refresh_token", "refresh_token", s.refreshToken()), s.clientId(), s.resource());
+            TokenResponse tokens = TokenResponse.refresh(s.tokenEndpoint(), s.refreshToken(), s.clientId(), s.resource());
             save(spec, tokens, s.tokenEndpoint(), s.issuer(), s.clientId(), s.resource(), s.scope(), s.refreshToken());
             return true;
         } catch (Exception failed) {
@@ -170,132 +161,20 @@ public final class McpOAuth {
             scopes = Challenge.merge(previous.scope(), challenge.scope());   // 已有的加缺的,不丢原来的
         }
 
-        Callback callback = startCallbackServer();
-        try {
-            URI redirect = callback.uri();
-            String clientId = ClientRegistration.choose(spec, as, redirect);
-            String verifier = Pkce.randomValue();
-            String state = Pkce.randomValue();
-            Map<String, String> query = new LinkedHashMap<>();
-            query.put("response_type", "code");
-            query.put("client_id", clientId);
-            query.put("redirect_uri", redirect.toString());
-            query.put("state", state);
-            query.put("code_challenge", Pkce.challenge(verifier));
-            query.put("code_challenge_method", "S256");
-            query.put("resource", resource.uri());
-            if (!scopes.isEmpty()) {
-                query.put("scope", String.join(" ", scopes));
-            }
-            CompletableFuture<Map<String, String>> arrival = new CompletableFuture<>();
-            WAITING.put(state, arrival);
-            LOG.info("[numen-mcp-oauth] '{}' waits for authorization", spec.name());
-            urlSink.accept(FormCodec.appendQuery(as.authorizationEndpoint(), query));
-
-            Map<String, String> answer;
-            try {
-                answer = arrival.get(AUTH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            } finally {
-                WAITING.remove(state);
-            }
-            if (answer.containsKey("error")) {
-                String description = answer.get("error_description");
-                throw new IllegalStateException("authorization denied: " + answer.get("error")
-                        + (description == null ? "" : ": " + description));
-            }
-            checkIssuer(answer.get("iss"), as);
-            String code = answer.get("code");
-            if (code == null) {
-                throw new IllegalStateException("the authorization response carries no code");
-            }
-            TokenResponse tokens = TokenResponse.request(as.tokenEndpoint(),
-                    Map.of("grant_type", "authorization_code", "code", code, "redirect_uri", redirect.toString(),
-                            "code_verifier", verifier), clientId, resource.uri());
-            save(spec, tokens, as.tokenEndpoint(), as.issuer(), clientId, resource.uri(), scopes, null);
-            LOG.info("[numen-mcp-oauth] '{}' authorized", spec.name());
-        } finally {
-            callback.server().stop(0);
-        }
+        var server = new BrowserAuthorization.Server(as.issuer(), as.authorizationEndpoint(), as.tokenEndpoint(),
+                as.issuerInResponses());
+        var grant = AUTH.authorize(server, redirect -> ClientRegistration.choose(spec, as, redirect),
+                resource.uri(), scopes, urlSink);
+        save(spec, grant.tokens(), as.tokenEndpoint(), as.issuer(), grant.clientId(), resource.uri(), scopes, null);
+        LOG.info("[numen-mcp-oauth] '{}' authorized", spec.name());
     }
 
-    /**
-     * 回调里的 {@code iss}(RFC 9207)必须就是这台授权服务器的 issuer;授权服务器声明了会带 {@code iss} 的,没带就拒绝——
-     * 不然混淆攻击者能把别家的授权码塞进来。
-     */
-    private static void checkIssuer(String responseIssuer, AuthorizationServer as) {
-        if (responseIssuer != null) {
-            if (!responseIssuer.equals(as.issuer())) {
-                throw new IllegalStateException("the authorization response comes from " + responseIssuer
-                        + ", not from " + as.issuer());
-            }
-        } else if (as.issuerInResponses()) {
-            throw new IllegalStateException("the authorization server promises an issuer on its responses but this one "
-                    + "carries none");
-        }
-    }
-
-    /**
-     * 关停时放弃所有还在等回调网址的授权:等的线程立刻结束,它起的回调端点随之停掉(不然要等满授权期限)。
-     */
     public static void cancelAll() {
-        WAITING.values().forEach(waiting -> waiting.completeExceptionally(new IllegalStateException("shutting down")));
+        AUTH.cancelAll();
     }
 
-    /**
-     * 一次授权的回调网址到了——重定向本身,或管理员贴回来的地址栏文字(整条网址,或只有问号后面那段)。{@code state} 认它属于哪次授权。
-     *
-     * @return 这个网址不是对哪次等着的授权的回答的理由;是回答就是 {@code null}
-     */
     public static String complete(String callbackUrl) {
-        try {
-            Map<String, String> params = FormCodec.decode(queryOf(callbackUrl));
-            String state = params.get("state");
-            CompletableFuture<Map<String, String>> waiting = state == null ? null : WAITING.get(state);
-            if (waiting == null) {
-                return "no pending authorization matches this address";
-            }
-            waiting.complete(params);
-            return null;
-        } catch (Exception unreadable) {
-            return "this is not an authorization address";
-        }
-    }
-
-    private static String queryOf(String url) {
-        if (url == null) return "";
-        String s = url.strip();
-        int hash = s.indexOf('#');
-        if (hash >= 0) s = s.substring(0, hash);
-        int q = s.indexOf('?');
-        return q >= 0 ? s.substring(q + 1) : s;
-    }
-
-    // ---- 回调端点 ----
-
-    private record Callback(HttpServer server, URI uri) {}
-
-    /** 回调页:浏览器里给人看的一句话(服务端没有语言环境,两种语言并列);转义了才放进 HTML。 */
-    private static String page(String words) {
-        String escaped = words.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><body style='font-family:sans-serif'>" + escaped + "</body></html>";
-    }
-
-    /** 回调地址:每个请求原样交给 {@link #complete},和管理员贴回来的网址是同一条路。 */
-    private static Callback startCallbackServer() throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/callback", (HttpExchange ex) -> {
-            String problem = complete(ex.getRequestURI().toString());
-            String html = page(problem == null
-                    ? "Numen is authorized; you can close this page. / Numen 授权成功,可以关闭此页面。"
-                    : "Authorization failed: " + problem + " / 授权失败:" + problem);
-            byte[] out = html.getBytes(StandardCharsets.UTF_8);
-            ex.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-            ex.sendResponseHeaders(200, out.length);
-            ex.getResponseBody().write(out);
-            ex.close();
-        });
-        server.start();
-        return new Callback(server, URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/callback"));
+        return AUTH.complete(callbackUrl);
     }
 
     // ---- 令牌存取 ----

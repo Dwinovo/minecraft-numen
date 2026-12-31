@@ -1,8 +1,7 @@
 // numen-mcp:MCP 的服务端与客户端,纯 JVM 库——零 Minecraft 依赖、零 Numen API 回引,不认识同伴、大脑、游戏。
 // 协议是我们自己实现、自己维护的(主版本 2025-11-25,向下谈 2025-06-18 与 2025-03-26):JSON-RPC 用游戏自带的 Gson,
 // 服务端的 HTTP 是 JDK 自带的 com.sun.net.httpserver,客户端是 java.net.http,SSE 自己写;只实现用到的协议面。
-// OAuth(只在客户端一侧,接入要登录的 MCP 服务器时用)同样自己实现:授权服务器元数据、动态注册、PKCE、令牌端点用 JDK 的 HttpClient
-// 与 Gson,MCP 特有的几步(资源元数据发现、客户端注册的优先顺序、按 issuer 分开存凭据)也在这里。为什么这样选见 docs/adr/control/0019。
+// OAuth 服务发现与动态注册在这里,浏览器授权和令牌交换由 oauth 实现。见 docs/adr/control/0019、runtime/0018。
 //
 // 它只认抽象接口:服务端问宿主"有哪些工具、调一次给什么正文、要问人时交给谁"(见 server 包),客户端把对方的工具交给宿主、
 // 把令牌存进宿主给的口。Numen API 实现这些接口。
@@ -49,7 +48,7 @@ dependencies {
     // 落盘的基础件(令牌库、审计日志):api 让消费方透视得到 Io 等类型。
     api project(':store')
     api 'org.slf4j:slf4j-api:2.0.9'
-    api 'com.google.code.gson:gson:2.10.1'
+    api project(':oauth')
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

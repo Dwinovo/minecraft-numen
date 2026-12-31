@@ -1,7 +1,7 @@
 package com.dwinovo.numen.mcp.client;
 
 import com.dwinovo.numen.api.store.Io;
-import com.dwinovo.numen.mcp.client.auth.CredentialStore;
+import com.dwinovo.numen.oauth.CredentialStore;
 import com.dwinovo.numen.mcp.client.auth.McpOAuth;
 import com.dwinovo.numen.mcp.protocol.CallToolResult;
 import com.dwinovo.numen.mcp.protocol.Content;

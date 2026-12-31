@@ -1,5 +1,6 @@
 package com.dwinovo.numen.mcp.client.auth;
 
+import com.dwinovo.numen.oauth.CredentialStore;
 import com.dwinovo.numen.api.store.Io;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

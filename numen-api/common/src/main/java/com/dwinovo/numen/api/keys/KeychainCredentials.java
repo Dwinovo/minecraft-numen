@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.keys;
 
-import com.dwinovo.numen.mcp.client.auth.CredentialStore;
+import com.dwinovo.numen.oauth.CredentialStore;
 
 /**
  * MCP 客户端的登录令牌存进钥匙串({@link Keychain}),和模型服务的 key 同住一本:服务器那一处用服主的,玩家自己那一处用玩家的。
