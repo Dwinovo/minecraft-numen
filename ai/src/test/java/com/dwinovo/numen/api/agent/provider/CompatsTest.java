@@ -10,8 +10,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -97,6 +103,22 @@ class CompatsTest {
                 .anthropicCacheControl());
         assertTrue(((ChatCompat) Compats.resolve(Api.CHAT, "custom", "m", "http://x/v1", none,
                 json("{\"anthropic_cache_control\":true}"))).anthropicCacheControl());
+    }
+
+    @Test
+    void openCodeGoGetsItsConversationSessionHeader() {
+        String openai = "https://opencode.ai/inference/go/openai/v1";
+        assertEquals(Map.of("x-opencode-session", "conv-1"),
+                Compats.sessionHeaders("opencode-go", openai, "conv-1"));
+        assertEquals(Map.of("x-opencode-session", "conv-1"),
+                Compats.sessionHeaders("custom", "https://opencode.ai/inference/go/anthropic/v1", "conv-1"));
+        String generated = Compats.sessionHeaders("opencode-go", openai, null).get("x-opencode-session");
+        assertNotNull(generated);
+        assertDoesNotThrow(() -> UUID.fromString(generated));
+        assertNotEquals(generated, Compats.sessionHeaders("opencode-go", openai, "  ").get("x-opencode-session"),
+                "一次性请求各生成各自的会话号");
+        assertTrue(Compats.sessionHeaders("custom", "https://opencode.ai/inference/openai/v1", "conv-1").isEmpty());
+        assertTrue(Compats.sessionHeaders("openai", "https://api.openai.com/v1", "conv-1").isEmpty());
     }
 
     @Test

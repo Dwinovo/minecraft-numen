@@ -14,6 +14,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpResponse.BodySubscribers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -146,7 +147,7 @@ public final class HttpLlmTransport {
         AiLog.LOG.debug("[numen-http][{}] POST {} ({} bytes, buffered)",
                 requestId, url, bodyStr.length());
 
-        HttpRequest request = baseRequest(url, apiKey, "application/json", bodyStr);
+        HttpRequest request = baseRequest(url, apiKey, "application/json", bodyStr, Map.of());
         return client.sendAsync(request, BodyHandlers.ofString(StandardCharsets.UTF_8))
                 .thenCompose(resp -> interpretBuffered(requestId, t0, resp));
     }
@@ -158,12 +159,15 @@ public final class HttpLlmTransport {
      * server replied non-2xx (in which case the chunk handler is never
      * invoked), and with {@link CancellationException} once {@code cancel} is cancelled.
      *
+     * @param requestHeaders this request's conversation-scoped headers (e.g. OpenCode Go's
+     *                       {@code x-opencode-session}), re-sent on retries; null/empty = none
      * @param cancel cancelling it closes the stream: the handler is not called again and no
      *               retry (or backoff already waiting) goes ahead
      */
     public CompletableFuture<Void> postSse(String url, String apiKey, JsonObject body,
+                                            Map<String, String> requestHeaders,
                                             Consumer<JsonObject> chunkHandler, CancelToken cancel) {
-        return postSseAttempt(url, apiKey, body, chunkHandler, cancel, 0);
+        return postSseAttempt(url, apiKey, body, requestHeaders, chunkHandler, cancel, 0);
     }
 
     /**
@@ -184,6 +188,7 @@ public final class HttpLlmTransport {
      * exchange settles a cancelled token wins over retrying (and over the watchdog's idle verdict).
      */
     private CompletableFuture<Void> postSseAttempt(String url, String apiKey, JsonObject body,
+                                                   Map<String, String> requestHeaders,
                                                    Consumer<JsonObject> chunkHandler, CancelToken cancel,
                                                    int attempt) {
         if (cancel.isCancelled()) {
@@ -198,7 +203,7 @@ public final class HttpLlmTransport {
         AiLog.LOG.debug("[numen-http][{}] POST {} ({} bytes, streaming)",
                 requestId, url, bodyStr.length());
 
-        HttpRequest request = baseRequest(url, apiKey, "text/event-stream", bodyStr);
+        HttpRequest request = baseRequest(url, apiKey, "text/event-stream", bodyStr, requestHeaders);
 
         // Branch on status: 2xx → SSE subscriber; non-2xx → buffer to string so
         // we can surface the (typically JSON) error body in LlmHttpException.
@@ -245,7 +250,7 @@ public final class HttpLlmTransport {
                 // Pre-stream connection failures retry; anything after the first
                 // delivered chunk is the turn layer's decision.
                 if (attempt < MAX_RETRIES && chunkCount.get() == 0) {
-                    return retryAfterDelay(url, apiKey, body, chunkHandler, cancel, attempt,
+                    return retryAfterDelay(url, apiKey, body, requestHeaders, chunkHandler, cancel, attempt,
                             computeBackoffMs(attempt), requestId, String.valueOf(cause));
                 }
                 AiLog.LOG.warn("[numen-http][{}] ✗ {} in {}ms ({} chunks)",
@@ -270,7 +275,7 @@ public final class HttpLlmTransport {
                 long delay = retryAfterMs(resp.headers())
                         .filter(v -> v > 0 && v <= 60_000)
                         .orElse(computeBackoffMs(attempt));
-                return retryAfterDelay(url, apiKey, body, chunkHandler, cancel, attempt,
+                return retryAfterDelay(url, apiKey, body, requestHeaders, chunkHandler, cancel, attempt,
                         delay, requestId, "HTTP " + status);
             }
             return CompletableFuture.<Void>failedFuture(refused);
@@ -282,6 +287,7 @@ public final class HttpLlmTransport {
      * future at once; the delayed task still fires later but finds the future settled and sends nothing.
      */
     private CompletableFuture<Void> retryAfterDelay(String url, String apiKey, JsonObject body,
+                                                    Map<String, String> requestHeaders,
                                                     Consumer<JsonObject> chunkHandler, CancelToken cancel,
                                                     int attempt, long delayMs, String requestId, String reason) {
         AiLog.LOG.warn("[numen-http][{}] retrying in {}ms (attempt {}/{}) — {}",
@@ -294,7 +300,7 @@ public final class HttpLlmTransport {
             if (next.isDone()) {
                 return;
             }
-            postSseAttempt(url, apiKey, body, chunkHandler, cancel, attempt + 1).whenComplete((v, err) -> {
+            postSseAttempt(url, apiKey, body, requestHeaders, chunkHandler, cancel, attempt + 1).whenComplete((v, err) -> {
                 if (err == null) {
                     next.complete(v);
                 } else {
@@ -364,11 +370,15 @@ public final class HttpLlmTransport {
 
     // ---- internals ----
 
-    private HttpRequest baseRequest(String url, String apiKey, String accept, String body) {
+    private HttpRequest baseRequest(String url, String apiKey, String accept, String body,
+                                    Map<String, String> requestHeaders) {
         HttpRequest.Builder b = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(REQUEST_TIMEOUT);
         extraHeaders.forEach(b::header);   // per-site headers (e.g. OpenRouter Referer / Title)
+        if (requestHeaders != null) {
+            requestHeaders.forEach(b::header); // per-request conversation headers
+        }
         if (authHeaders != null) {
             authHeaders.forEach(b::header);            // provider 的鉴权方言
         } else {

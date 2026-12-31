@@ -78,7 +78,7 @@ class TransportCancelTest {
         CancelToken cancel = new CancelToken();
         cancel.cancel();
 
-        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(),
+        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(), Map.of(),
                 chunk -> { }, cancel);
 
         assertInstanceOf(CancellationException.class, failureOf(future));
@@ -111,7 +111,7 @@ class TransportCancelTest {
         CancelToken cancel = new CancelToken();
         List<JsonObject> seen = new CopyOnWriteArrayList<>();
 
-        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(), chunk -> {
+        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(), Map.of(), chunk -> {
             seen.add(chunk);
             if (seen.size() == 2) {
                 cancel.cancel();
@@ -139,7 +139,7 @@ class TransportCancelTest {
         });
         CancelToken cancel = new CancelToken();
 
-        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(),
+        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(), Map.of(),
                 chunk -> { }, cancel);
         assertTrue(firstAnswered.await(5, TimeUnit.SECONDS));
         // 503 会让传输层退避 375~500ms 后重试;在等待里取消
@@ -162,7 +162,7 @@ class TransportCancelTest {
             exchange.close();
         });
 
-        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(),
+        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(), Map.of(),
                 chunk -> { }, new CancelToken());
 
         LlmHttpException refused = assertInstanceOf(LlmHttpException.class, failureOf(future));
