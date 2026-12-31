@@ -23,6 +23,19 @@ public final class TextClip {
         return fit(s::textWidth, text, maxWidth);
     }
 
+    /** 单行文件名优先缩短主名,留下扩展名。 */
+    public static String fileName(IDrawSurface s, String name, int maxWidth) {
+        if (maxWidth <= 0) return "";
+        if (s.textWidth(name) <= maxWidth) return name;
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) {
+            String suffix = name.substring(dot);
+            int room = maxWidth - s.textWidth(suffix);
+            if (room > s.textWidth(ELLIPSIS)) return fit(s, name.substring(0, dot), room) + suffix;
+        }
+        return fit(s, name, maxWidth);
+    }
+
     /** 同上,量宽交给调用方给的函数——手里只有字体、没有画布的地方(MC 屏幕层)用这个。 */
     public static String fit(java.util.function.ToIntFunction<String> width, String text, int maxWidth) {
         String t = text == null ? "" : text;

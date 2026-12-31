@@ -30,7 +30,7 @@ public final class SideNav {
     private static final int GROUP_GAP = 7;
     private static final int ICON = 9;
 
-    private double scroll;
+    private final Scroller scroll = new Scroller();
 
     /** 这些组全部排开要多高(标题、行、组间的空),给宿主判断这一列放不放得下。 */
     public static int heightFor(List<List<Item>> groups) {
@@ -51,25 +51,23 @@ public final class SideNav {
         s.roundRect(x, y, w, h, 0f, pal.s1(), 0, 0f);
         s.roundRect(x + w - f.hairline(), y, f.hairline(), h, 0f, pal.hair(), 0, 0f);
 
-        int max = Math.max(0, heightFor(groups) - h);
-        scroll = Math.max(0, Math.min(scroll, max));
-        f.pushClip(x, y, w, h);
-        if (max > 0) {
-            f.wheel(x, y, w, h, amount -> scroll = Math.max(0, Math.min(scroll - amount * ROW_H, max)));
+        int cy = scroll.begin(f, x, y, w, h) + PAD_Y;
+        if (cy >= y) {
+            f.text("§l" + TextClip.fit(s, title, w - (PAD_X + 5) * 2), x + PAD_X + 5, NumenStyle.textTop(cy + 3, 11), pal.text());
         }
-        int cy = y + PAD_Y - (int) scroll;
-        f.text("§l" + TextClip.fit(s, title, w - (PAD_X + 5) * 2), x + PAD_X + 5, NumenStyle.textTop(cy + 3, 11), pal.text());
         cy += TITLE_H;
         for (int g = 0; g < groups.size(); g++) {
             if (g > 0) {
                 cy += GROUP_GAP;
             }
             for (Item item : groups.get(g)) {
-                row(f, item, item.id().equals(selected), x + PAD_X, cy, w - PAD_X * 2, listener);
+                if (cy >= y && cy + ROW_H <= y + h) {
+                    row(f, item, item.id().equals(selected), x + PAD_X, cy, w - PAD_X * 2, listener);
+                }
                 cy += ROW_H + ROW_GAP;
             }
         }
-        f.popClip();
+        scroll.end(f, cy + PAD_Y);
     }
 
     private static void row(Frame f, Item item, boolean on, int x, int y, int w, Listener listener) {
