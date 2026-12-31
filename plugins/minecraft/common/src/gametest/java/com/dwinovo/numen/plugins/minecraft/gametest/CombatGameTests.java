@@ -755,6 +755,59 @@ public class CombatGameTests {
     }
 
     /**
+     * 落入两格深坑且无远程武器时被坑外骷髅打中:反击任务判寻路不可达后,本能压制这只目标并立刻收场放手,不再下一刻无限重启寻路;
+     * 放手后再次挨打时 {@code companion_hurt} 照常送达以叫醒模型。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_combat")
+    public static void an_unreachable_attacker_yields_the_body_and_subsequent_hits_wake_her(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                helper.setBlock(new BlockPos(8 + dx, 2, 8 + dz), net.minecraft.world.level.block.Blocks.STONE);
+                helper.setBlock(new BlockPos(8 + dx, 3, 8 + dz), net.minecraft.world.level.block.Blocks.STONE);
+            }
+        }
+        NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
+        var skeleton = still(helper, EntityType.SKELETON, new BlockPos(13, 2, 8));
+        skeleton.setTarget(companion);
+        int[] releasedTicks = {0};
+
+        steps(helper)
+                .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
+                .thenExecute(() -> companion.hurt(skeleton.damageSources().mobAttack(skeleton), 1.0f))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(accountsOf(companion).size() == 1
+                                    && com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) == null,
+                            "her body did not give up on the unreachable attacker: accounts=" + accountsOf(companion)
+                                    + ", hold=" + com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) == null,
+                            "mob_defense re-took the body for the suppressed unreachable attacker");
+                    helper.assertTrue(accountsOf(companion).size() == 1,
+                            "mob_defense opened another episode: " + accountsOf(companion));
+                    helper.assertTrue(++releasedTicks[0] >= 30,
+                            "verifying she stays yielded for 30 ticks (" + releasedTicks[0] + ")");
+                })
+                .thenExecute(() -> companion.hurt(skeleton.damageSources().mobAttack(skeleton), 1.0f))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertTrue(com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) == null,
+                            "mob_defense re-took the body on a follow-up hit from the suppressed attacker");
+                    helper.assertTrue(accountsOf(companion).size() == 1,
+                            "mob_defense opened another episode after the follow-up hit: " + accountsOf(companion));
+                    helper.assertTrue(!eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.COMPANION_HURT).isEmpty(),
+                            "the follow-up hit did not wake her after her body yielded: " + events(companion));
+                    skeleton.discard();
+                    CompanionFactory.despawn(level.getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /**
      * 她手上有一件长活(等 30 秒)时尸壳一只接一只来:身体接管、打完、放手,槽里的活还是那一件、没有收尾,过程里没有急件;
      * 先后走上来的三只是同一场,放手时只有一份账,账里是三只。
      */
