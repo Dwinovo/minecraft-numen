@@ -65,7 +65,7 @@ class SeatLostTest {
         @Override
         public void ask(EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
-            onDone.accept(new ModelOutcome.Answered(new AssistantTurn("好的", List.of(), null), Usage.ZERO));
+            onDone.accept(new ModelOutcome.Answered(new AssistantTurn("好的", List.of(), null), Usage.ZERO, false));
         }
     }
 

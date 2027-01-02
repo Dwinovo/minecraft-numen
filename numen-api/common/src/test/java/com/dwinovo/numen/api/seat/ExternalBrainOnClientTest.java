@@ -79,7 +79,7 @@ class ExternalBrainOnClientTest {
         private Runnable held;
 
         Scripted say(String text) {
-            replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO));
+            replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO, false));
             return this;
         }
 

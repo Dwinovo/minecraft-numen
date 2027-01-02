@@ -595,7 +595,7 @@ public final class AgentLoop {
     }
 
     /**
-     * 发一次整理记忆,落地后接着 {@code then}(调用失败或摘要为空也接着——历史不动,照原样往下走)。
+     * 发一次整理记忆,落地后接着 {@code then}(调用失败、摘要为空或未完成也接着——历史不动,照原样往下走)。
      * 被切断的话结果作废,{@code then} 不再执行。没有可压的就不发请求,直接接着 {@code then}。
      */
     private void compact(boolean auto, String focus, Runnable then) {
@@ -638,6 +638,11 @@ public final class AgentLoop {
                         }
                         case ModelOutcome.Answered answered -> {
                             emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.COMPACT));
+                            if (answered.incomplete()) {
+                                compaction.failed("the summary is incomplete");
+                                then.run();
+                                return;
+                            }
                             answers.add(answered);
                             summarize(compaction, requests, next + 1, answers, id, then);
                         }

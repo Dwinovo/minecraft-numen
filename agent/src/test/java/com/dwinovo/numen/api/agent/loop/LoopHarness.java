@@ -82,11 +82,15 @@ public abstract class LoopHarness {
                        Consumer<ModelOutcome> onDone) {
 
         public void say(String text) {
-            onDone.accept(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO));
+            say(text, Usage.ZERO, false);
+        }
+
+        public void say(String text, Usage usage, boolean incomplete) {
+            onDone.accept(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), usage, incomplete));
         }
 
         public void callTools(LlmToolCall... calls) {
-            onDone.accept(new ModelOutcome.Answered(new AssistantTurn("", List.of(calls), null), Usage.ZERO));
+            onDone.accept(new ModelOutcome.Answered(new AssistantTurn("", List.of(calls), null), Usage.ZERO, false));
         }
 
         public void fail(Cause cause) {

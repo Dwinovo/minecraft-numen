@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -28,6 +29,16 @@ class AgentLoopTest extends LoopHarness {
 
     private static final Cause NETWORK = Cause.of(Cause.NETWORK);
     private static final Cause UNBOUND = Cause.of(Cause.UNBOUND);
+    private static final Usage HISTORY_USAGE = new Usage(9_000, 300, 100, 0);
+    private static final Usage PREFIX_USAGE = new Usage(1_200, 80, 0, 10);
+
+    private void assertIncompleteSummaryRejected(Usage... used) {
+        assertEquals(List.of("the summary is incomplete"), memory.failures);
+        assertEquals(0, memory.applied);
+        assertTrue(eventsOf(LoopEvent.TranscriptBoundary.class).isEmpty());
+        assertEquals(Arrays.stream(used).map(u -> new LoopEvent.ModelUsed(u, LoopEvent.Purpose.COMPACT)).toList(),
+                eventsOf(LoopEvent.ModelUsed.class));
+    }
 
     // ---- 外接大脑 ----
 
@@ -293,14 +304,18 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(List.of(""), memory.focuses);
         }
 
-        /** 一轮被切开时整理有两份摘要请求:一份一份发,都答完才落地。 */
-        @Test
-        void aSplitTurnSendsItsSummaryRequestsOneAfterAnother() {
+        private void startSplitCompaction() {
+            transcript.addUser("基地在 0,64,0");
             memory.compactRequests = List.of(
                     new ModelRequest(List.of(new ConvoState.Msg.User("历史")), List.of(), "compact"),
                     new ModelRequest(List.of(new ConvoState.Msg.User("前缀")), List.of(), "compact"));
-
             control(EventTypes.COMPACT);
+        }
+
+        /** 一轮被切开时整理有两份摘要请求:一份一份发,都答完才落地。 */
+        @Test
+        void aSplitTurnSendsItsSummaryRequestsOneAfterAnother() {
+            startSplitCompaction();
 
             assertEquals(1, model.calls.size(), "先发第一份");
             model.last().say("历史摘要");
@@ -314,16 +329,39 @@ class AgentLoopTest extends LoopHarness {
 
         @Test
         void aFailureInTheSecondSummaryRequestLeavesTheHistoryAlone() {
-            memory.compactRequests = List.of(
-                    new ModelRequest(List.of(new ConvoState.Msg.User("历史")), List.of(), "compact"),
-                    new ModelRequest(List.of(new ConvoState.Msg.User("前缀")), List.of(), "compact"));
-            control(EventTypes.COMPACT);
+            startSplitCompaction();
             model.last().say("历史摘要");
 
             model.last().fail(NETWORK);
 
             assertEquals(0, memory.applied);
             assertEquals(1, memory.failures.size());
+            assertNull(loop.status().phase());
+        }
+
+        @Test
+        void anIncompleteHistorySummaryStopsBeforeThePrefixRequest() {
+            startSplitCompaction();
+
+            model.last().say("基地在", HISTORY_USAGE, true);
+
+            assertEquals(1, model.calls.size());
+            assertIncompleteSummaryRejected(HISTORY_USAGE);
+            assertEquals(memory.historyAtSplit, transcript.snapshot());
+            assertNull(loop.status().phase());
+        }
+
+        @Test
+        void anIncompletePrefixDiscardsBothSummaries() {
+            startSplitCompaction();
+            model.last().say("历史摘要", HISTORY_USAGE, false);
+            assertEquals("前缀", model.last().lastUser());
+
+            model.last().say("前缀写到", PREFIX_USAGE, true);
+
+            assertEquals(2, model.calls.size());
+            assertIncompleteSummaryRejected(HISTORY_USAGE, PREFIX_USAGE);
+            assertEquals(memory.historyAtSplit, transcript.snapshot());
             assertNull(loop.status().phase());
         }
 
@@ -1033,6 +1071,28 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(Hold.FAILED, loop.hold());
         }
 
+        @Test
+        void anIncompleteOverflowSummaryRetriesTheOriginalRequestOnlyOnce() {
+            transcript.addUser("基地在 0,64,0");
+            ownerSays("挖矿");
+            List<ConvoState.Msg> original = model.last().request().messages();
+            model.last().fail(OVERFLOW);
+
+            model.last().say("基地在", HISTORY_USAGE, true);
+
+            assertIncompleteSummaryRejected(HISTORY_USAGE);
+            assertEquals(original, transcript.snapshot());
+            assertEquals(original, model.last().request().messages());
+            model.last().fail(OVERFLOW);
+
+            assertEquals(3, model.calls.size());
+            assertEquals(List.of(true), memory.compactions);
+            assertEquals(List.of(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.HALT)),
+                    eventsOf(LoopEvent.TranscriptBoundary.class));
+            assertEquals(List.of(new LoopEvent.TurnFailed(OVERFLOW)), eventsOf(LoopEvent.TurnFailed.class));
+            assertEquals(Hold.FAILED, loop.hold());
+        }
+
         /** 模型回过话,下一次超长又有一次整理重试的机会:一次回复清掉"已经试过"。 */
         @Test
         void anAnswerRestoresTheOverflowRecovery() {
@@ -1213,7 +1273,7 @@ class AgentLoopTest extends LoopHarness {
             assertNull(loop.status().phase(), "旁路调用不占内核");
             assertTrue(eventsOf(LoopEvent.RunStarted.class).isEmpty());
             Usage used = new Usage(10, 2, 0, 0);
-            model.last().onDone().accept(new ModelOutcome.Answered(new AssistantTurn("met", List.of(), null), used));
+            model.last().say("met", used, false);
 
             List<LoopEvent.ModelUsed> usage = eventsOf(LoopEvent.ModelUsed.class);
             assertEquals(1, usage.size(), "用量照样进账");
@@ -1238,6 +1298,42 @@ class AgentLoopTest extends LoopHarness {
 
     @Nested
     class Compaction {
+
+        @Test
+        void anIncompleteAutoSummaryKeepsTheHistoryAndLetsTheTurnFinish() {
+            transcript.addUser("基地在 0,64,0");
+            transcript.addAssistant(new AssistantTurn("记住了", List.of(), null));
+            memory.due = true;
+            loop.subscribe(event -> {
+                if (event instanceof LoopEvent.ModelUsed used && used.purpose() == LoopEvent.Purpose.COMPACT) {
+                    assertTrue(memory.failures.isEmpty(), "先记用量,再报整理失败");
+                }
+            });
+            ownerSays("挖矿");
+
+            model.last().say("基地在", HISTORY_USAGE, true);
+
+            assertIncompleteSummaryRejected(HISTORY_USAGE);
+            assertEquals(2, model.calls.size());
+            assertEquals(Phase.MODEL, loop.status().phase());
+            List<ConvoState.Msg> sent = model.last().request().messages();
+            assertEquals(memory.historyAtSplit, sent.subList(0, sent.size() - 1));
+            assertTrue(model.last().lastUser().contains("挖矿"));
+            model.last().say("好");
+            assertEquals("好", assertInstanceOf(ConvoState.Msg.Assistant.class, lastMessage()).turn().content());
+            assertNull(loop.status().phase());
+        }
+
+        @Test
+        void anIncompleteOrdinaryReplyStillGoesIntoTheHistory() {
+            ownerSays("基地在哪");
+            model.last().say("基地在", HISTORY_USAGE, true);
+
+            assertEquals("基地在", assertInstanceOf(ConvoState.Msg.Assistant.class, lastMessage()).turn().content());
+            assertEquals(List.of(new LoopEvent.ModelUsed(HISTORY_USAGE, LoopEvent.Purpose.TURN)),
+                    eventsOf(LoopEvent.ModelUsed.class));
+            assertNull(loop.status().phase());
+        }
 
         @Test
         void autoCompactionHappensBeforeInjectionAndKeepsTheOwnersWordsVerbatim() {
