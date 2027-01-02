@@ -819,10 +819,23 @@ public final class LuaEngine implements ScriptEngine {
                 nearest = name;
             }
         }
-        boolean close = nearest != null && best <= Math.max(1, Math.min(2, key.length() / 3));
+        // 拼写相近的优先。多写或少写整个词段时,只提示同一张表里唯一的候选,不猜有歧义的缩写。
+        if (best > Math.max(1, Math.min(2, key.length() / 3))) {
+            nearest = null;
+            for (String name : present) {
+                if (Math.min(name.length(), key.length()) >= 3
+                        && (key.startsWith(name + "_") || name.startsWith(key + "_"))) {
+                    if (nearest != null) {
+                        nearest = null;
+                        break;
+                    }
+                    nearest = name;
+                }
+            }
+        }
         return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.NO_FUNCTION.wire(),
                 "there is no API function or library " + table + "." + key
-                        + (close ? "; did you mean " + table + "." + nearest + "?" : ""),
+                        + (nearest != null ? "; did you mean " + table + "." + nearest + "?" : ""),
                 ScriptEngine.lookUp(table), null, null));
     }
 
