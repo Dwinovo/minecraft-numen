@@ -4,13 +4,25 @@ import com.dwinovo.numen.plugins.minecraft.pathing.plan.Threat;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.api.sdk.NearbyEntities;
 
-import net.minecraft.core.Holder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.FlyingMob;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.control.FlyingMoveControl;
+import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Guardian;
+import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.monster.SpellcasterIllager;
+import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.monster.breeze.Breeze;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,15 +35,9 @@ import java.util.List;
  * {@code DEFAULT_ATTACK_REACH} 之后与她的碰撞箱相交",所以够得着多远取决于<b>两边的宽度</b>
  * ——蜘蛛宽 1.4、僵尸宽 0.6,差大半格。换个模组怪、换个体型,半径自己跟着变。
  *
- * <h2>会炸的按别的东西算</h2>
- * 爬行者不近战,它的危险是引信:没点着时危险半径是<b>点火线</b>(走进去它就开始烧),
- * 点着之后是<b>爆炸伤害范围</b>。两行,而且两个数都来自原版。
- *
- * <h2>只有一种度量</h2>
- * 全部是<b>中心到中心的距离</b>。判据拿实体坐标比,寻路拿格心比,而半径里已经含了格心到
- * 格内最远点那半格({@link #CELL_SLACK})——所以"格心算出来安全"就保证"实际位置也安全"。
- * 两边各用各的度量时,判据说"快躲"、寻路说"你已经躲开了",导航一建就到达、一步不走,
- * 她站在原地被打死。
+ * <h2>走位避开一列,自卫和举盾还要看高度</h2>
+ * 地面近战从她脚下的格心量水平距离,还要看两边的碰撞箱隔了多高。射手和会飞的只看水平距离。
+ * 爬行者没点着时按普通怪算,点着之后和末影水晶一样,量爆心到她的三维距离。
  */
 public final class Menace {
 
@@ -46,6 +52,9 @@ public final class Menace {
      * ({@code Math.sqrt(2.04) - 0.6} ≈ 0.83)。
      */
     private static final double MOB_ATTACK_REACH = Math.sqrt(2.04) - 0.6;
+
+    /** 原版普通一跳约升高 1.25 格,跨台阶也在这一跳之内。 */
+    private static final double MELEE_JUMP_HEIGHT = 1.25;
 
     /**
      * 格心到格内最远点的距离(√2/2 ≈ 0.71)。<b>不是手感参数,是几何常数</b>。
@@ -143,7 +152,7 @@ public final class Menace {
         return perAxis * Math.sqrt(2.0);
     }
 
-    /** 爆炸伤害波及多远:原版爆炸的伤害到威力的<b>两倍</b>远归零。 */
+    /** 原版爆炸的伤害半径是爆炸威力的<b>两倍</b>。 */
     public static double blastSpanOf(Entity entity) {
         if (entity instanceof Creeper creeper) {
             return (creeper.isPowered() ? CREEPER_BLAST_RADIUS * 2.0 : CREEPER_BLAST_RADIUS) * 2.0;
@@ -185,13 +194,38 @@ public final class Menace {
         return out;
     }
 
-    /**
-     * 这一只此刻是不是已经进了它的危险半径:她脚下那一格不在"远离它"的目标里({@link Goals#awayFrom})——判据与寻路同一处、
-     * 同一套坐标(格心到它的水平距离)。远离目标只看格,不看身体怎么待着。
-     */
+    /** 这一只此刻能不能威胁到她。除爆炸外,水平距离和走位问同一个目标({@link Goals#awayFrom})。 */
     public static boolean tooClose(Entity foe, LivingEntity self) {
+        if (armed(foe)) {
+            return withinBlast(foe.position(), self.position(), blastSpanOf(foe));
+        }
+        if (foe instanceof Mob mob && !withinMeleeHeight(mob.getBoundingBox(), self.getBoundingBox())
+                && !canAttackAcrossHeight(mob)) {
+            return false;
+        }
         Threat threat = new Threat(foe.getX(), foe.getY(), foe.getZ(), dangerRadius(foe, self));
         return !Goals.awayFrom(List.of(threat)).contains(self.getBlockX(), self.getBlockY(), self.getBlockZ(), null);
     }
 
+    /** 只量下方那一只的头顶到上方那一只的脚底。两个碰撞箱在高度上重叠时,不用跳就够得着。 */
+    static boolean withinMeleeHeight(AABB attacker, AABB victim) {
+        return Math.max(victim.minY - attacker.maxY, attacker.minY - victim.maxY) <= MELEE_JUMP_HEIGHT;
+    }
+
+    /** 原版 {@code Explosion.explode} 从爆心量到实体位置,含球面。两头都不用格心,不加格量化补偿。 */
+    static boolean withinBlast(Vec3 origin, Vec3 target, double span) {
+        return origin.distanceToSqr(target) <= span * span;
+    }
+
+    /**
+     * 弩手也实现 {@link RangedAttackMob}。恼鬼和末影龙自己管飞行,火球、追踪弹、光束、风弹、法术和监守者的音爆
+     * 也各有自己的攻击逻辑,不走通用接口。
+     */
+    private static boolean canAttackAcrossHeight(Mob mob) {
+        return mob instanceof RangedAttackMob || mob instanceof FlyingMob || mob instanceof FlyingAnimal
+                || mob.getMoveControl() instanceof FlyingMoveControl
+                || mob instanceof Vex || mob instanceof EnderDragon
+                || mob instanceof Blaze || mob instanceof Shulker || mob instanceof Guardian
+                || mob instanceof Breeze || mob instanceof SpellcasterIllager || mob instanceof Warden;
+    }
 }

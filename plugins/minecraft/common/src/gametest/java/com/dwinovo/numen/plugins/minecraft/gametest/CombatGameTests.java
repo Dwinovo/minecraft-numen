@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.gametest.Bodies;
+import com.dwinovo.numen.plugins.minecraft.combat.Danger;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
@@ -18,6 +19,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
@@ -716,6 +718,35 @@ public class CombatGameTests {
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
                 .thenSucceed();
+    }
+
+    /** 高台正下方的僵尸盯着她也够不着。隔着同样的高差,骷髅能射、幻翼能飞,刚打过她的也照算。 */
+    @GameTest(template = "floor20", timeoutTicks = 20, batch = "numen_combat")
+    public static void a_zombie_below_her_platform_is_not_a_danger(GameTestHelper helper) {
+        BlockPos below = new BlockPos(10, 1, 10);
+        BlockPos top = below.above(8);
+        helper.setBlock(top.below(), Blocks.STONE);
+        NumenPlayer companion = spawnAt(helper, "gametest_platform", top, false);
+        Zombie zombie = still(helper, EntityType.ZOMBIE, below);
+        var skeleton = archer(helper, below.east(), companion);
+        var phantom = still(helper, EntityType.PHANTOM, below.west());
+        zombie.setTarget(companion);
+        phantom.setTarget(companion);
+
+        var after = Danger.after(companion, Danger.RADIUS);
+        helper.assertTrue(after.contains(zombie), "the zombie never entered the scan");
+        var dangers = Danger.dangersAmong(companion, after);
+        helper.assertTrue(!dangers.contains(zombie), "the zombie below her feet triggered defense");
+        helper.assertTrue(dangers.contains(skeleton), "the height hid the archer");
+        helper.assertTrue(dangers.contains(phantom), "the height hid the phantom");
+        companion.setLastHurtByMob(zombie);
+        helper.assertTrue(Danger.dangersAmong(companion, after).contains(zombie), "she ignored her last attacker");
+
+        zombie.discard();
+        skeleton.discard();
+        phantom.discard();
+        CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        helper.succeed();
     }
 
     /** 一只拿着弓、盯着她的骷髅。 */
